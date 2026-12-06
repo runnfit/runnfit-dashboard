@@ -714,7 +714,34 @@
     }catch(e){ return null; }
   }
   class AuthError extends Error {}
+  // ---------- 다짐 요청 한도 지키기 ----------
+  // 다짐은 계정마다 1분에 300건(한 요청 안의 회원 한 명씩 각각 1건)까지만 받는다. 넘으면 '요청이 너무 많습니다'.
+  // 화면에 바로 필요한 한두 건(출석 카드)은 먼저, 여러 명을 한 번에 묻는 배경 작업은 남은 한도가 넉넉할 때만 보낸다.
+  class RateLimitError extends Error {}
+  const RL = { log: [], remain: null, remainAt: 0, coolUntil: 0 };
+  const RL_WIN = 60e3, RL_LOCAL_MAX = 240, RL_BG_RESERVE = 120;
+  const rlUnits = (q)=> Math.max(1, (String(q).match(/\b(by|attendances|purchasedProducts|notesPaged|list|createNote|touchScreenHistories|dashboard)\s*\(/g) || []).length);
+  const rlUsed = ()=>{ const t = Date.now() - RL_WIN; RL.log = RL.log.filter((x)=> x.t > t); return RL.log.reduce((a, x)=> a + x.u, 0); };
+  const sleep = (ms)=> new Promise((r)=> setTimeout(r, ms));
+  async function rlWait(units){
+    const bg = units >= 5;
+    for(let i = 0; i < 40; i++){
+      const now = Date.now();
+      if(now < RL.coolUntil){ if(!bg && i >= 6) throw new RateLimitError('cool'); await sleep(Math.min(5e3, RL.coolUntil - now + 50)); continue; }
+      const used = rlUsed();
+      const server = RL.remain != null && now - RL.remainAt < RL_WIN ? RL.remain : 300;
+      const okLocal = used + units <= (bg ? RL_LOCAL_MAX - RL_BG_RESERVE : RL_LOCAL_MAX);
+      const okServer = server - units >= (bg ? RL_BG_RESERVE : 10);
+      if(okLocal && okServer) return;
+      await sleep(bg ? 5e3 : 1500);
+      if(!okServer && Date.now() - RL.remainAt > RL_WIN) RL.remain = null;   // 1분 지나면 서버 한도도 다시 참
+    }
+    throw new RateLimitError('wait');
+  }
   async function gql(query, variables){
+    const units = rlUnits(query);
+    await rlWait(units);
+    RL.log.push({ t: Date.now(), u: units });
     const token = await getToken();
     if(!token) throw new AuthError('no-login');
     const res = await fetch(API, {
@@ -723,8 +750,11 @@
       body: JSON.stringify({ query, variables }),
     });
     if(res.status === 401 || res.status === 403) throw new AuthError('forbidden');
+    const rem = Number(res.headers.get('x-ratelimit-remaining')); if(!isNaN(rem) && res.headers.get('x-ratelimit-remaining') != null){ RL.remain = rem; RL.remainAt = Date.now(); }
+    if(res.status === 429){ RL.coolUntil = Date.now() + 30e3; throw new RateLimitError('429'); }
     const json = await res.json();
     if(json.errors && json.errors.length){
+      if(json.errors.some((x)=> x && x.extensions && x.extensions.code === 'TOO_MANY_REQUESTS')){ RL.coolUntil = Date.now() + 30e3; RL.remain = 0; RL.remainAt = Date.now(); throw new RateLimitError('too-many'); }
       const e = json.errors[0];
       const code = e.extensions && e.extensions.code;
       if(code === 'FORBIDDEN' || code === 'UNAUTHENTICATED' || /권한|로그인/.test(e.message || '')) throw new AuthError('forbidden');
@@ -876,7 +906,7 @@
   const holdMap = new Map();   // memberId → 홀딩 끝나는 날 'YYYY-MM-DD'
   let holdAt = 0;
   async function loadHolds(ids){
-    if(Date.now() - holdAt < 10 * 60e3 && holdAt) return;
+    if(Date.now() - holdAt < 30 * 60e3 && holdAt) return;
     const now = Date.now(), today = todayKst(), next = new Map();
     for(let i = 0; i < ids.length; i += 50){
       const part = ids.slice(i, i + 50);
@@ -1262,6 +1292,8 @@
     }
   }
 
+  let rlRetryTimer = null;
+  function rlRetry(date){ if(rlRetryTimer) return; setLive(true, '다짐 요청이 많아 잠시 기다리는 중…'); rlRetryTimer = setTimeout(()=>{ rlRetryTimer = null; if(date === viewDate) loadDetails(date); }, 20e3); }
   async function loadDetails(date){
     const todo = cards.filter((c)=> !c.detail);
     let i = 0;
@@ -1275,6 +1307,7 @@
           detailCache.set(c.id + '|' + c.date + '|' + c.t, d);
         }catch(e){
           if(e instanceof AuthError){ lockScreen(); return; }
+          if(e instanceof RateLimitError){ rlRetry(date); continue; }   // 한도에 걸리면 '확인 불가'로 두지 않고 잠시 뒤 다시
           c.detail = { count: null, belt: null, gap: { kind: 'na' }, reg: { kind: 'na' } };
         }
         if(date === viewDate) patchCard(c);
@@ -2149,7 +2182,7 @@
   let nbMode = 'new'; try{ if(localStorage.getItem('rf_nbmode') === 'valid') nbMode = 'valid'; }catch(e){}
   let vrAt = 0, vrBusy = false, vrList = [];
   async function loadValid30(today, force){
-    const box = $('newbies'); if(!box || vrBusy || (!force && Date.now() - vrAt < 10 * 60e3)) return;
+    const box = $('newbies'); if(!box || vrBusy || (!force && Date.now() - vrAt < 30 * 60e3)) return;
     vrBusy = true;
     if(!vrAt && nbMode === 'valid') box.innerHTML = '<div class="mempty">불러오는 중…</div>';
     try{
