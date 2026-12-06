@@ -719,13 +719,13 @@
   // 화면에 바로 필요한 한두 건(출석 카드)은 먼저, 여러 명을 한 번에 묻는 배경 작업은 남은 한도가 넉넉할 때만 보낸다.
   class RateLimitError extends Error {}
   const RL = { log: [], remain: null, remainAt: 0, coolUntil: 0 };
-  const RL_WIN = 60e3, RL_LOCAL_MAX = 240, RL_BG_RESERVE = 120;
+  const RL_WIN = 60e3, RL_LOCAL_MAX = 240, RL_BG_RESERVE = 60;
   const rlUnits = (q)=> Math.max(1, (String(q).match(/\b(by|attendances|purchasedProducts|notesPaged|list|createNote|touchScreenHistories|dashboard)\s*\(/g) || []).length);
   const rlUsed = ()=>{ const t = Date.now() - RL_WIN; RL.log = RL.log.filter((x)=> x.t > t); return RL.log.reduce((a, x)=> a + x.u, 0); };
   const sleep = (ms)=> new Promise((r)=> setTimeout(r, ms));
   async function rlWait(units){
     const bg = units >= 5;
-    for(let i = 0; i < 40; i++){
+    for(let i = 0; i < 80; i++){
       const now = Date.now();
       if(now < RL.coolUntil){ if(!bg && i >= 6) throw new RateLimitError('cool'); await sleep(Math.min(5e3, RL.coolUntil - now + 50)); continue; }
       const used = rlUsed();
