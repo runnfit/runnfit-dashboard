@@ -1111,14 +1111,24 @@
     let from = startAll, targets = [];
     if(saved && saved.done && saved.done >= startAll){ from = addDays(saved.done, 1); targets = (saved.targets || []).filter((x)=> x.day <= saved.done); }
     if(from <= end){
-      drinkProg = '그 기간 출석 회원 확인 중…';
-      const rk = await gql(RANK_Q, { s: new Date(dayStart(from)).toISOString(), e: new Date(dayEnd(end)).toISOString() });
-      const mem = ((rk && rk.dashboard && rk.dashboard.attendanceMemberRanking) || []).filter((m)=> m && !m.isDeleted && m.value > 0);
-      const info = new Map(mem.map((m)=> [m.id, { name: (m.name || '').trim(), k: m.value }]));
-      if(end === today && viewDate === today) cards.forEach((cd)=>{ if(!info.has(cd.id)) info.set(cd.id, { name: cd.name || '', k: 1 }); });
-      // 오늘 출석 카드에서 이미 아는 누적 횟수는 다시 묻지 않음
-      const known = new Map(); if(viewDate === today) cards.forEach((cd)=>{ if(cd.detail && cd.detail.count != null) known.set(cd.id, cd.detail.count); });
-      const ids = [...info.keys()], need = ids.filter((id)=> !known.has(id)), total = new Map(known);
+      // ① 날짜별 출석 기록(다짐 출석 화면과 같은 목록, 하루 1~2건)
+      const entries = [];   // { id, name, t }
+      for(let day = from; day <= today; day = addDays(day, 1)){   // 그 뒤 출석 수를 세려고 오늘까지
+        drinkProg = '출석 기록 확인 중… ' + Number(day.slice(5, 7)) + '.' + Number(day.slice(8));
+        if(!drinkPop.classList.contains('hidden')) paintDrinkProg();
+        const pp = { startDate: new Date(dayStart(day)).toISOString(), endDate: new Date(dayEnd(day)).toISOString() };
+        let last = null;
+        for(let i = 0; i < 30; i++){
+          const d = await gql(LIST_Q, { p: pp, last, limit: 100 });
+          const page = (d && d.touchScreenHistories) || [];
+          page.forEach((h)=>{ if(h && h.result === 'SUCCESS' && h.member && h.member.memberId){ const t = Date.parse(h.date); if(!isNaN(t)) entries.push({ id: h.member.memberId, name: (h.member.name || '').trim(), t }); } });
+          if(page.length < 100) break;
+          last = page[page.length - 1].id;
+        }
+      }
+      // ② 회원별 지금 누적 횟수 (오늘 출석 카드에서 이미 아는 건 다시 묻지 않음)
+      const total = new Map(); if(viewDate === today) cards.forEach((cd)=>{ if(cd.detail && cd.detail.count != null) total.set(cd.id, cd.detail.count); });
+      const ids = [...new Set(entries.map((x)=> x.id))], need = ids.filter((id)=> !total.has(id));
       for(let i = 0; i < need.length; i += 30){
         drinkProg = '누적 출석 확인 중… ' + Math.min(i + 30, need.length) + ' / ' + need.length + '명';
         if(!drinkPop.classList.contains('hidden')) paintDrinkProg();
@@ -1126,21 +1136,14 @@
         const r = await gql(DRINK_BY_Q(part), {});
         part.forEach((id, x)=>{ const b = r && r['a' + x] && r['a' + x].by; if(b && b.totalAttendCount != null) total.set(id, b.totalAttendCount); });
       }
-      // 기간 안에 10회 단위를 넘었을 수 있는 회원만 (오늘 출석은 하루 2번 이상일 수 있어 넉넉히 +2)
-      const cand = ids.filter((id)=>{ const t = total.get(id); if(t == null) return false; const k = info.get(id).k + 2; return Math.floor(t / MILESTONE_EVERY) > Math.floor(Math.max(0, t - k) / MILESTONE_EVERY); });
-      const gte = new Date(dayStart(from)).toISOString(), lte = new Date(Date.now() + 36e5).toISOString();
-      for(let i = 0; i < cand.length; i += 25){
-        drinkProg = '10회 단위 출석 찾는 중… ' + Math.min(i + 25, cand.length) + ' / ' + cand.length + '명';
-        if(!drinkPop.classList.contains('hidden')) paintDrinkProg();
-        const part = cand.slice(i, i + 25);
-        const r = await gql(DRINK_ATT_ONLY_Q(part, gte, lte), {});
-        part.forEach((id, x)=>{
-          const mm = r && r['a' + x]; const tot = total.get(id); if(!mm || tot == null) return;
-          const at = (mm.attendances || []).filter((a)=> a && a.status === 'ATTEND' && a.attendAt).map((a)=> Date.parse(a.attendAt)).sort((a, b)=> b - a);
-          at.forEach((t, k)=>{ const n = tot - k; const day = kstDate(t);
-            if(n > 0 && n % MILESTONE_EVERY === 0 && day >= from && day <= end) targets.push({ id, name: info.get(id).name, n, day, t }); });
-        });
-      }
+      // ③ 그때의 누적 = 지금 누적 − 그 뒤에 한 출석 수 → 10회 단위인 출석만 대상
+      const byId = new Map(); entries.forEach((x)=>{ if(!byId.has(x.id)) byId.set(x.id, []); byId.get(x.id).push(x); });
+      byId.forEach((list, id)=>{
+        const tot = total.get(id); if(tot == null) return;
+        list.sort((a, b)=> b.t - a.t);
+        list.forEach((x, k)=>{ const n = tot - k; const day = kstDate(x.t);
+          if(n > 0 && n % MILESTONE_EVERY === 0 && day >= from && day <= end) targets.push({ id, name: x.name, n, day, t: x.t }); });
+      });
       const done = end < today ? end : yest;
       try{ localStorage.setItem(LSK, JSON.stringify({ done, targets: targets.filter((x)=> x.day <= done).map((x)=> ({ id: x.id, name: x.name, n: x.n, day: x.day, t: x.t })) })); }catch(e){}
     }
