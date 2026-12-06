@@ -1036,8 +1036,8 @@
     return m;
   }
   async function fetchDrinkNotes(ids){
-    for(let i = 0; i < ids.length; i += 40){
-      const part = ids.slice(i, i + 40);
+    for(let i = 0; i < ids.length; i += 30){
+      const part = ids.slice(i, i + 30);
       const r = await gql(DRINK_NOTES_Q(part), {});
       part.forEach((id, x)=>{ const np = r && r['a' + x] && r['a' + x].notesPaged; drinkNotes.set(id, { at: Date.now(), map: parseDrinkNotes(np && np.data) }); });
     }
@@ -1094,33 +1094,69 @@
   // ---------- 출석 축하음료 누적 (일별 달력 · 그날 명단 · 놓친 회원 · 직원별) ----------
   var drinkMonth = new Map();   // 'YYYY-MM' → { at, data }
   const DRINK_ATT_Q = (ms, gte, lte)=> 'query RunFitDrinkAtt { ' + ms.map((id, x)=> 'a' + x + ': managerMembers { by(id: "' + String(id).replace(/[^\w-]/g, '') + '") { totalAttendCount } attendances(memberId: "' + String(id).replace(/[^\w-]/g, '') + '", date: {gte: "' + gte + '", lte: "' + lte + '"}, paging: {limit: 1000, offset: 0}) { status attendAt } }').join(' ') + ' }';
+  const DRINK_BY_Q = (ids)=> 'query RunFitDrinkBy { ' + ids.map((id, x)=> 'a' + x + ': managerMembers { by(id: "' + String(id).replace(/[^\w-]/g, '') + '") { totalAttendCount } }').join(' ') + ' }';
+  const DRINK_ATT_ONLY_Q = (ids, gte, lte)=> 'query RunFitDrinkAtt { ' + ids.map((id, x)=> 'a' + x + ': managerMembers { attendances(memberId: "' + String(id).replace(/[^\w-]/g, '') + '", date: {gte: "' + gte + '", lte: "' + lte + '"}, paging: {limit: 1000, offset: 0}) { status attendAt } }').join(' ') + ' }';
+  let drinkProg = '';
+  // 다짐 요청 한도(1분 300건) 때문에 아껴서 센다:
+  //  ① 그 기간 출석한 회원 + 출석 횟수(다짐 출석왕 1건) → ② 회원별 누적 횟수(1명 1건)
+  //  ③ 기간 안에 10회 단위를 넘은 회원만 출석 날짜 확인. 지난 날짜 결과는 이 컴퓨터에 저장해 두고 새 날짜만 더 센다.
   async function loadDrinkMonth(ym){
     const c = drinkMonth.get(ym); if(c && Date.now() - c.at < 5 * 60e3) return c.data;
-    const first = ym + '-01', today = todayKst();
+    const first = ym + '-01', today = todayKst(), yest = addDays(today, -1);
     const lastDay = addDays(kstDate(dayStart(ym + '-28') + 5 * 864e5).slice(0, 7) + '-01', -1);
     const end = lastDay < today ? lastDay : today;
-    const rk = await gql(RANK_Q, { s: new Date(dayStart(first)).toISOString(), e: new Date(dayEnd(end)).toISOString() });
-    const mem = ((rk && rk.dashboard && rk.dashboard.attendanceMemberRanking) || []).filter((m)=> m && !m.isDeleted && m.value > 0);
-    const names = new Map(mem.map((m)=> [m.id, (m.name || '').trim()]));
-    if(ym === today.slice(0, 7) && viewDate === today) cards.forEach((c)=>{ if(!names.has(c.id)){ names.set(c.id, c.name || ''); mem.push({ id: c.id }); } });   // 오늘 출석은 다짐 순위에 늦게 잡힘
-    const ids = [...new Set(mem.map((m)=> m.id))], targets = [];
-    const gte = new Date(dayStart(first)).toISOString(), lte = new Date(Date.now() + 36e5).toISOString();
-    for(let i = 0; i < ids.length; i += 40){
-      const part = ids.slice(i, i + 40);
-      const r = await gql(DRINK_ATT_Q(part, gte, lte), {});
-      part.forEach((id, x)=>{
-        const mm = r && r['a' + x]; if(!mm || !mm.by || mm.by.totalAttendCount == null) return;
-        const at = (mm.attendances || []).filter((a)=> a && a.status === 'ATTEND' && a.attendAt).map((a)=> Date.parse(a.attendAt)).sort((a, b)=> b - a);
-        at.forEach((t, k)=>{ const n = mm.by.totalAttendCount - k; const day = kstDate(t);
-          if(n > 0 && n % MILESTONE_EVERY === 0 && day >= first && day <= end && day >= DRINK_SINCE) targets.push({ id, name: names.get(id) || '', n, day, t }); });
-      });
+    const LSK = 'rf_drink_' + ym;
+    let saved = null; try{ saved = JSON.parse(localStorage.getItem(LSK) || 'null'); }catch(e){}
+    const startAll = first < DRINK_SINCE ? DRINK_SINCE : first;
+    let from = startAll, targets = [];
+    if(saved && saved.done && saved.done >= startAll){ from = addDays(saved.done, 1); targets = (saved.targets || []).filter((x)=> x.day <= saved.done); }
+    if(from <= end){
+      drinkProg = '그 기간 출석 회원 확인 중…';
+      const rk = await gql(RANK_Q, { s: new Date(dayStart(from)).toISOString(), e: new Date(dayEnd(end)).toISOString() });
+      const mem = ((rk && rk.dashboard && rk.dashboard.attendanceMemberRanking) || []).filter((m)=> m && !m.isDeleted && m.value > 0);
+      const info = new Map(mem.map((m)=> [m.id, { name: (m.name || '').trim(), k: m.value }]));
+      if(end === today && viewDate === today) cards.forEach((cd)=>{ if(!info.has(cd.id)) info.set(cd.id, { name: cd.name || '', k: 1 }); });
+      // 오늘 출석 카드에서 이미 아는 누적 횟수는 다시 묻지 않음
+      const known = new Map(); if(viewDate === today) cards.forEach((cd)=>{ if(cd.detail && cd.detail.count != null) known.set(cd.id, cd.detail.count); });
+      const ids = [...info.keys()], need = ids.filter((id)=> !known.has(id)), total = new Map(known);
+      for(let i = 0; i < need.length; i += 30){
+        drinkProg = '누적 출석 확인 중… ' + Math.min(i + 30, need.length) + ' / ' + need.length + '명';
+        if(!drinkPop.classList.contains('hidden')) paintDrinkProg();
+        const part = need.slice(i, i + 30);
+        const r = await gql(DRINK_BY_Q(part), {});
+        part.forEach((id, x)=>{ const b = r && r['a' + x] && r['a' + x].by; if(b && b.totalAttendCount != null) total.set(id, b.totalAttendCount); });
+      }
+      // 기간 안에 10회 단위를 넘었을 수 있는 회원만 (오늘 출석은 하루 2번 이상일 수 있어 넉넉히 +2)
+      const cand = ids.filter((id)=>{ const t = total.get(id); if(t == null) return false; const k = info.get(id).k + 2; return Math.floor(t / MILESTONE_EVERY) > Math.floor(Math.max(0, t - k) / MILESTONE_EVERY); });
+      const gte = new Date(dayStart(from)).toISOString(), lte = new Date(Date.now() + 36e5).toISOString();
+      for(let i = 0; i < cand.length; i += 25){
+        drinkProg = '10회 단위 출석 찾는 중… ' + Math.min(i + 25, cand.length) + ' / ' + cand.length + '명';
+        if(!drinkPop.classList.contains('hidden')) paintDrinkProg();
+        const part = cand.slice(i, i + 25);
+        const r = await gql(DRINK_ATT_ONLY_Q(part, gte, lte), {});
+        part.forEach((id, x)=>{
+          const mm = r && r['a' + x]; const tot = total.get(id); if(!mm || tot == null) return;
+          const at = (mm.attendances || []).filter((a)=> a && a.status === 'ATTEND' && a.attendAt).map((a)=> Date.parse(a.attendAt)).sort((a, b)=> b - a);
+          at.forEach((t, k)=>{ const n = tot - k; const day = kstDate(t);
+            if(n > 0 && n % MILESTONE_EVERY === 0 && day >= from && day <= end) targets.push({ id, name: info.get(id).name, n, day, t }); });
+        });
+      }
+      const done = end < today ? end : yest;
+      try{ localStorage.setItem(LSK, JSON.stringify({ done, targets: targets.filter((x)=> x.day <= done).map((x)=> ({ id: x.id, name: x.name, n: x.n, day: x.day, t: x.t })) })); }catch(e){}
     }
-    await fetchDrinkNotes([...new Set(targets.map((x)=> x.id))]);
-    targets.forEach((x)=>{ const g = drinkNotes.get(x.id); const got = g && g.map.get(x.n); x.got = got || null; });
+    drinkProg = '전달 기록 확인 중…';
+    if(!drinkPop.classList.contains('hidden')) paintDrinkProg();
+    const tids = [...new Set(targets.map((x)=> x.id))].filter((id)=>{ const r = drinkNotes.get(id); return !r || Date.now() - r.at > 2 * 60e3; });
+    if(tids.length) await fetchDrinkNotes(tids);
+    targets.forEach((x)=>{ const g = drinkNotes.get(x.id); x.got = (g && g.map.get(x.n)) || null; });
     targets.sort((a, b)=> b.t - a.t);
     const data = { ym, first, end, targets };
     drinkMonth.set(ym, { at: Date.now(), data });
     return data;
+  }
+  function paintDrinkProg(){
+    if(drinkMonth.get(drinkYm)) return;
+    drinkPop.innerHTML = '<div class="pophead">⭐ 출석 축하음료 드리기 ⭐<small>' + esc(drinkProg || '불러오는 중…') + '</small><button class="popx" aria-label="닫기">✕</button></div><div class="popempty">처음 한 번만 오래 걸려요. 다음부터는 새 날짜만 세서 빨라요.</div>';
   }
   const drinkPop = $('drinkPop');
   let drinkYm = null, drinkSel = null;
@@ -1162,7 +1198,7 @@
     const L = leftBox();
     drinkPop.style.left = Math.round(L.right + 14) + 'px'; drinkPop.style.top = '70px';
     drinkPop.classList.remove('hidden');
-    if(!drinkMonth.get(drinkYm)) drinkPop.innerHTML = '<div class="pophead">⭐ 출석 축하음료 드리기 ⭐<small>불러오는 중… (한 달 출석을 세느라 몇 초 걸려요)</small><button class="popx" aria-label="닫기">✕</button></div>';
+    if(!drinkMonth.get(drinkYm)) paintDrinkProg();
     try{ const data = await loadDrinkMonth(drinkYm); if(!drinkPop.classList.contains('hidden') && drinkYm === data.ym) drawDrinkPop(data); }
     catch(e){ if(e instanceof AuthError){ lockScreen(); drinkPop.classList.add('hidden'); return; }
       drinkPop.innerHTML = '<div class="pophead">⭐ 출석 축하음료 드리기 ⭐<button class="popx" aria-label="닫기">✕</button></div><div class="popempty">' + NA + ' · 잠시 후 다시 눌러주세요</div>'; }
