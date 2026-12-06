@@ -1185,7 +1185,9 @@
       cal += '<button type="button" class="dkd' + (key === today ? ' today' : '') + (key === sel ? ' sel' : '') + '" data-day="' + key + '"' + (key > today ? ' disabled' : '') + '><span>' + d + (key === today ? ' 오늘' : '') + '</span><em>' +
         (nOk ? '<b class="ok">드림 ' + nOk + '</b>' : '') + (nNo ? '<b class="no">놓침 ' + nNo + '</b>' : '') + (nWait ? '<b class="wait">아직 ' + nWait + '</b>' : '') + '</em></button>';
     }
-    const by = new Map(); given.forEach((x)=> by.set(x.got.by || '?', (by.get(x.got.by || '?') || 0) + 1));
+    // 다짐 계정 이름(김성민·여동수 등)을 직원 이름(성민·동수)으로 맞춤
+    const staffKey = (n)=>{ n = (n || '').trim(); return Object.keys(STAFF_COL).find((k)=> n === k || n.endsWith(k)) || n || '?'; };
+    const by = new Map(); given.forEach((x)=>{ const k = staffKey(x.got.by); by.set(k, (by.get(k) || 0) + 1); });
     const staff = ['성민', '혜민', '동수', '최고'].map((n)=> '<span style="background:' + STAFF_COL[n] + '">' + n + ' ' + (by.get(n) || 0) + '</span>').join('') +
       [...by.keys()].filter((n)=> !STAFF_COL[n]).map((n)=> '<span style="background:#9aa1b2">' + esc(n) + ' ' + by.get(n) + '</span>').join('');
     const selT = T.filter((x)=> x.day === sel);
