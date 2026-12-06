@@ -719,19 +719,21 @@
   // 화면에 바로 필요한 한두 건(출석 카드)은 먼저, 여러 명을 한 번에 묻는 배경 작업은 남은 한도가 넉넉할 때만 보낸다.
   class RateLimitError extends Error {}
   const RL = { log: [], remain: null, remainAt: 0, coolUntil: 0 };
-  const RL_WIN = 60e3, RL_LOCAL_MAX = 240, RL_BG_RESERVE = 60;
+  const RL_WIN = 60e3, RL_LOCAL_MAX = 150, RL_BG_RESERVE = 150;   // 다짐 출석 화면 자체(출석 감지·웰컴 화면)가 쓸 몫을 항상 남겨둔다
   const rlUnits = (q)=> Math.max(1, (String(q).match(/\b(by|attendances|purchasedProducts|notesPaged|list|createNote|touchScreenHistories|dashboard)\s*\(/g) || []).length);
   const rlUsed = ()=>{ const t = Date.now() - RL_WIN; RL.log = RL.log.filter((x)=> x.t > t); return RL.log.reduce((a, x)=> a + x.u, 0); };
   const sleep = (ms)=> new Promise((r)=> setTimeout(r, ms));
-  async function rlWait(units){
-    const bg = units >= 5;
+  // 화면에 바로 필요한 것(오늘 출석 카드·회원 검색·음료 기록)만 '바로', 나머지 여러 명 훑기는 전부 '배경'
+  const RL_FG = /^\s*(query|mutation)\s+RunFit(StaffList|StaffMember|StaffMore|StaffSearch|StaffSearchAtt|StaffNotes|StaffFind|DrinkGive)\b/;
+  async function rlWait(units, query){
+    const bg = units >= 5 || !RL_FG.test(String(query || ''));
     for(let i = 0; i < 80; i++){
       const now = Date.now();
       if(now < RL.coolUntil){ if(!bg && i >= 6) throw new RateLimitError('cool'); await sleep(Math.min(5e3, RL.coolUntil - now + 50)); continue; }
       const used = rlUsed();
       const server = RL.remain != null && now - RL.remainAt < RL_WIN ? RL.remain : 300;
-      const okLocal = used + units <= (bg ? RL_LOCAL_MAX - RL_BG_RESERVE : RL_LOCAL_MAX);
-      const okServer = server - units >= (bg ? RL_BG_RESERVE : 10);
+      const okLocal = used + units <= (bg ? 90 : RL_LOCAL_MAX);
+      const okServer = server - units >= (bg ? RL_BG_RESERVE : 40);
       if(okLocal && okServer) return;
       await sleep(bg ? 5e3 : 1500);
       if(!okServer && Date.now() - RL.remainAt > RL_WIN) RL.remain = null;   // 1분 지나면 서버 한도도 다시 참
@@ -740,7 +742,7 @@
   }
   async function gql(query, variables){
     const units = rlUnits(query);
-    await rlWait(units);
+    await rlWait(units, query);
     RL.log.push({ t: Date.now(), u: units });
     const token = await getToken();
     if(!token) throw new AuthError('no-login');
