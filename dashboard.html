@@ -908,7 +908,8 @@
   const holdMap = new Map();   // memberId → 홀딩 끝나는 날 'YYYY-MM-DD'
   let holdAt = 0;
   async function loadHolds(ids){
-    if(Date.now() - holdAt < 30 * 60e3 && holdAt) return;
+    if(holdAt && Date.now() - holdAt < 6 * 3600e3) return;
+    if(!holdAt){ try{ const sv = JSON.parse(localStorage.getItem('rf_holds_v1') || 'null'); if(sv && Date.now() - sv.at < 6 * 3600e3){ holdMap.clear(); Object.keys(sv.m).forEach((k)=> holdMap.set(k, sv.m[k])); holdAt = sv.at; return; } }catch(e){} }
     const now = Date.now(), today = todayKst(), next = new Map();
     for(let i = 0; i < ids.length; i += 50){
       const part = ids.slice(i, i + 50);
@@ -926,6 +927,7 @@
       });
     }
     holdMap.clear(); next.forEach((v, k)=> holdMap.set(k, v)); holdAt = Date.now();
+    try{ const o = {}; holdMap.forEach((v, k)=> o[k] = v); localStorage.setItem('rf_holds_v1', JSON.stringify({ at: holdAt, m: o })); }catch(e){}
   }
   function holdInfo(id){
     const end = id && holdMap.get(id); if(!end) return null;
@@ -1022,6 +1024,26 @@
     '</article>';
   }
 
+
+
+  // ================= 새 버전이 올라오면 저절로 바꾸기 =================
+  // 예전 버전이 켜진 채로 남아 있으면 다짐 요청을 많이 쓰는 옛 방식이 계속 돌아서, 15분마다 확인해서 조용히 새 버전으로 바꾼다.
+  (function autoUpdate(){
+    const fe = window.frameElement; if(!fe || !('srcdoc' in fe)) return;
+    let lastInput = Date.now();
+    ['pointerdown', 'keydown', 'wheel'].forEach((ev)=> document.addEventListener(ev, ()=>{ lastInput = Date.now(); }, true));
+    async function check(){
+      try{
+        const r = await fetch('https://runnfit.github.io/runnfit-dashboard/dashboard.html?t=' + Date.now(), { cache: 'no-store' });
+        if(!r.ok) return; const page = await r.text();
+        if(!page || page.length < 1000 || page === fe.srcdoc) return;
+        const busy = Date.now() - lastInput < 2 * 60e3 || document.querySelector('.exppop:not(.hidden), .searchpop:not(.hidden)');
+        if(busy){ setTimeout(check, 60e3); return; }
+        fe.srcdoc = page;
+      }catch(e){}
+    }
+    setInterval(check, 15 * 60e3);
+  })();
 
   // ================= 출석 축하음료 (10회 단위 출석) =================
   // 전달 기록은 다짐매니저 회원 메모에 남긴다: 제목 '⭐ 출석 축하음료 N회' · 쓴 사람 = 지금 로그인한 계정
@@ -1337,6 +1359,7 @@
 
   let rlRetryTimer = null;
   function rlRetry(date){ if(rlRetryTimer) return; setLive(true, '다짐 요청이 많아 잠시 기다리는 중…'); rlRetryTimer = setTimeout(()=>{ rlRetryTimer = null; if(date === viewDate) loadDetails(date); }, 20e3); }
+  function mcFromCard(c){ if(c && c.id && c.detail && c.detail.count != null) mcPut(c.id, { t: c.detail.count, tAt: Date.now() }); }
   async function loadDetails(date){
     const todo = cards.filter((c)=> !c.detail);
     let i = 0;
@@ -1346,7 +1369,7 @@
         if(date !== viewDate) return;
         try{
           const d = await fetchDetail(c, gql);
-          c.detail = d;
+          c.detail = d; mcFromCard(c);
           detailCache.set(c.id + '|' + c.date + '|' + c.t, d);
         }catch(e){
           if(e instanceof AuthError){ lockScreen(); return; }
@@ -1597,13 +1620,7 @@
     let k = 0;
     await Promise.all(Array.from({ length: 6 }, async ()=>{ while(k < list.length){ const m = list[k++];
       try{
-        const r = await gql(RANK_DETAIL_Q, { id: m.id });
-        const mm = r.managerMembers || {};
-        m.photo = mm.by ? mm.by.profilePhoto : null;
-        m.total = mm.by ? mm.by.totalAttendCount : null;
-        m.belt = getBelt(m.total);
-        const gym = (mm.purchasedProducts || []).filter((p)=> p && p.__typename === 'Membership' && p.category === 'general' && !(p.sale && p.sale.hasRefund));
-        m.reg = gym.length === 1 ? { kind: 'first' } : gym.length > 1 ? { kind: 'nth', n: gym.length - 1 } : { kind: 'na' };
+        await enrichMembers([m], true);   // 저장해 둔 값이 있으면 다짐에 다시 묻지 않음
       }catch(e){ if(e instanceof AuthError) throw e; }
     } }));
     rankCache = { at: Date.now(), list };
@@ -1703,13 +1720,7 @@
     let k = 0;
     await Promise.all(Array.from({ length: 6 }, async ()=>{ while(k < list.length){ const m = list[k++];
       try{
-        const r = await gql(RANK_DETAIL_Q, { id: m.id });
-        const mm = r.managerMembers || {};
-        if(!m.photo && mm.by) m.photo = mm.by.profilePhoto;
-        m.total = mm.by ? mm.by.totalAttendCount : null;
-        m.belt = getBelt(m.total);
-        const gymP = (mm.purchasedProducts || []).filter((p)=> p && p.__typename === 'Membership' && p.category === 'general' && !(p.sale && p.sale.hasRefund));
-        m.reg = gymP.length === 1 ? { kind: 'first' } : gymP.length > 1 ? { kind: 'nth', n: gymP.length - 1 } : { kind: 'na' };
+        await enrichMembers([m], true);   // 저장해 둔 값이 있으면 다짐에 다시 묻지 않음
       }catch(e){ if(e instanceof AuthError) throw e; }
     } }));
     absentCache = { at: Date.now(), list };
@@ -1931,18 +1942,36 @@
       gymExp: gym ? kstDate(Date.parse(gym.expiredAt)) : (m.expiredAt ? kstDate(Date.parse(m.expiredAt)) : null),
       wear: live('rentalSportsWear'), locker: live('rentalLocker'), total: null, belt: null, reg: { kind: 'na' }, _pp: pp };
   }
+  // ---------- 회원별 누적 출석·재등록 횟수 저장해 두기 (다짐 요청 한도 아끼기) ----------
+  // 누적 출석은 출석해야만 바뀌므로 6시간, 재등록 횟수는 하루 동안 이 컴퓨터에 저장해 두고 다시 묻지 않는다.
+  // 오늘 출석한 회원은 출석 카드가 읽은 최신 누적으로 바로 고친다.
+  const MC_KEY = 'rf_mcache_v1', MC_T = 6 * 3600e3, MC_R = 24 * 3600e3;
+  let MC = {}; try{ MC = JSON.parse(localStorage.getItem(MC_KEY) || '{}') || {}; }catch(e){ MC = {}; }
+  let mcSaveT = null;
+  const mcSave = ()=>{ if(mcSaveT) return; mcSaveT = setTimeout(()=>{ mcSaveT = null; try{ localStorage.setItem(MC_KEY, JSON.stringify(MC)); }catch(e){} }, 2000); };
+  function mcPut(id, o){ MC[id] = Object.assign(MC[id] || {}, o); mcSave(); }
   async function enrichMembers(list, withReg){
-    for(let i = 0; i < list.length; i += 80){
-      const part = list.slice(i, i + 80);
+    const now = Date.now(), need = [];
+    list.forEach((m)=>{
+      const c = MC[m.id];
+      const okT = c && c.tAt && now - c.tAt < MC_T, okR = !withReg || (c && c.rAt && now - c.rAt < MC_R);
+      if(okT){ m.total = c.t; if(!m.photo && c.p) m.photo = c.p; m.belt = getBelt(m.total); }
+      if(withReg && okR && c.r) m.reg = c.r;
+      if(!okT || !okR) need.push(m);
+    });
+    for(let i = 0; i < need.length; i += 60){
+      const part = need.slice(i, i + 60);
       const q = 'query RunFitStaffBatch { ' + part.map((m, x)=> 'a' + x + ': managerMembers { by(id: "' + String(m.id).replace(/[^\w-]/g, '') + '") { totalAttendCount profilePhoto }' +
         (withReg ? ' purchasedProducts(memberId: "' + String(m.id).replace(/[^\w-]/g, '') + '") { __typename ... on Membership { category sale { hasRefund } } }' : '') + ' }').join(' ') + ' }';
       const r = await gql(q, {});
+      const t = Date.now();
       part.forEach((m, x)=>{
         const mm = r && r['a' + x]; if(!mm) return;
-        if(mm.by){ m.total = mm.by.totalAttendCount; if(!m.photo) m.photo = mm.by.profilePhoto; }
+        if(mm.by){ m.total = mm.by.totalAttendCount; if(!m.photo) m.photo = mm.by.profilePhoto; mcPut(m.id, { t: m.total, p: mm.by.profilePhoto || null, tAt: t }); }
         m.belt = getBelt(m.total);
         if(withReg){ const g = (mm.purchasedProducts || []).filter((p)=> p && p.__typename === 'Membership' && p.category === 'general' && !(p.sale && p.sale.hasRefund));
-          m.reg = g.length === 1 ? { kind: 'first' } : g.length > 1 ? { kind: 'nth', n: g.length - 1 } : { kind: 'na' }; }
+          m.reg = g.length === 1 ? { kind: 'first' } : g.length > 1 ? { kind: 'nth', n: g.length - 1 } : { kind: 'na' };
+          mcPut(m.id, { r: m.reg, rAt: t }); }
       });
     }
     return list;
@@ -2225,7 +2254,7 @@
   let nbMode = 'new'; try{ if(localStorage.getItem('rf_nbmode') === 'valid') nbMode = 'valid'; }catch(e){}
   let vrAt = 0, vrBusy = false, vrList = [];
   async function loadValid30(today, force){
-    const box = $('newbies'); if(!box || vrBusy || (!force && Date.now() - vrAt < 30 * 60e3)) return;
+    const box = $('newbies'); if(!box || vrBusy || (!force && Date.now() - vrAt < 2 * 3600e3)) return;
     vrBusy = true;
     if(!vrAt && nbMode === 'valid') box.innerHTML = '<div class="mempty">불러오는 중…</div>';
     try{
