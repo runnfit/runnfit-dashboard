@@ -19,6 +19,8 @@
   .topbar{ background:var(--navy); color:#fff; height:72px; display:flex; align-items:center; gap:22px; padding:0 32px; }
   .brand{ font-weight:900; font-style:italic; letter-spacing:.06em; font-size:24px; }
   .topbar .where{ font-size:20px; opacity:.95; }
+  #liveRetry{ border:0; border-radius:999px; background:#fff; color:#1e3a8a; font-weight:800; font-size:13px; padding:6px 12px; cursor:pointer; white-space:nowrap; opacity:1; }
+  #liveRetry:disabled{ opacity:.6; cursor:default; }
   .topbar .live{ margin-left:auto; font-size:13px; opacity:.8; display:flex; align-items:center; gap:8px; }
   .dot{ width:8px; height:8px; border-radius:50%; background:#4ade80; box-shadow:0 0 0 3px rgba(74,222,128,.25); }
   .dot.off{ background:#f87171; box-shadow:0 0 0 3px rgba(248,113,113,.25); }
@@ -557,7 +559,7 @@
     <nav class="tabs" aria-label="화면 선택"><button class="tab on" id="rfAttTab" type="button" aria-current="page">출석</button><button class="tab kpiTab" data-view="kpi" type="button" title="새 창으로 열려요">마케팅 KPI <small>↗</small></button><button class="tab kpiTab" data-view="board" type="button" title="새 창으로 열려요">매출 <small>↗</small></button><button class="tab kpiTab" data-view="biz" type="button" title="새 창으로 열려요">경영 <small>↗</small></button><button class="tab kpiTab" data-view="wbs" type="button" title="새 창으로 열려요">WBS <small>↗</small></button><button class="tab" id="rfAdminTab" type="button">회원앱 관리 <span id="rfAdminBadge" style="display:none;background:#EF4444;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:2px"></span></button></nav>
     <div class="msearch"><span class="mi" aria-hidden="true">🔍</span><input id="mSearch" type="search" placeholder="회원 검색 · 이름 또는 전화번호 뒷자리" autocomplete="off" aria-label="회원 검색"><div class="msrlist hidden" id="mSearchList" role="listbox"></div></div>
     <button id="rfClose" style="order:9;margin-left:14px;font:inherit;font-size:14px;font-weight:700;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:6px 12px;cursor:pointer">✕ 닫기</button><span class="motto">😊 회원님을 웃게 하자!</span>
-    <span class="live"><span class="dot" id="liveDot"></span><span id="liveText">연결 확인 중…</span></span>
+    <span class="live"><span class="dot" id="liveDot"></span><span id="liveText">연결 확인 중…</span><button type="button" id="liveRetry" class="hidden" title="다짐에서 다시 불러와요">↻ 다시 불러오기</button></span>
   </header>
 
   <div id="rfAdminPane" style="display:none;flex:1;min-height:0;position:relative;background:#F4F7FB"></div>
@@ -1343,7 +1345,20 @@
 
   function showNotice(html){ notice.innerHTML = html; notice.classList.remove('hidden'); }
   function hideNotice(){ notice.classList.add('hidden'); }
-  function setLive(ok, text){ $('liveDot').classList.toggle('off', !ok); $('liveText').textContent = text; }
+  function setLive(ok, text){ $('liveDot').classList.toggle('off', !ok); $('liveText').textContent = text;
+    const rb = $('liveRetry'); if(rb) rb.classList.toggle('hidden', !( !ok || /기다리|확인 중/.test(text) ) || text === '로그인 필요'); }
+  // 다짐 요청이 막혔을 때 직원이 직접 다시 불러오기 (기다림을 풀고 오늘 출석·카드·음료 기록을 바로 다시 시도)
+  document.addEventListener('click', (e)=>{
+    const rb = e.target.closest('#liveRetry'); if(!rb) return;
+    rb.disabled = true; rb.textContent = '불러오는 중…';
+    RL.coolUntil = 0; RL.remain = null; RL.log = [];
+    if(rlRetryTimer){ clearTimeout(rlRetryTimer); rlRetryTimer = null; }
+    loading = false;
+    Promise.resolve(load()).then(()=>{ if(authed && viewDate) return loadDetails(viewDate); }).catch(()=>{}).finally(()=>{
+      if(typeof dpFlush === 'function') dpFlush();
+      setTimeout(()=>{ rb.disabled = false; rb.textContent = '↻ 다시 불러오기'; }, 3e3);
+    });
+  });
 
   function lockScreen(){
     authed = false;
