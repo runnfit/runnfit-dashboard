@@ -740,9 +740,9 @@
     }
     throw new RateLimitError('wait');
   }
-  async function gql(query, variables){
+  async function gql(query, variables, opt){
     const units = rlUnits(query);
-    await rlWait(units, query);
+    if(!(opt && opt.now)) await rlWait(units, query);
     RL.log.push({ t: Date.now(), u: units });
     const token = await getToken();
     if(!token) throw new AuthError('no-login');
@@ -1063,7 +1063,7 @@
     for(let i = 0; i < ids.length; i += 30){
       const part = ids.slice(i, i + 30);
       const r = await gql(DRINK_NOTES_Q(part), {});
-      part.forEach((id, x)=>{ const np = r && r['a' + x] && r['a' + x].notesPaged; drinkNotes.set(id, { at: Date.now(), map: parseDrinkNotes(np && np.data) }); });
+      part.forEach((id, x)=>{ const np = r && r['a' + x] && r['a' + x].notesPaged; const rec = { at: Date.now(), map: parseDrinkNotes(np && np.data) }; dpOverlay(id, rec); drinkNotes.set(id, rec); });
     }
   }
   // 이 카드에서 챙길 축하음료: 오늘 10회 단위면 그 횟수, 아니면 지난 10회 단위를 놓친 채 2번 안에 다시 온 경우
@@ -1084,7 +1084,7 @@
   function drinkHtml(c){
     const t = drinkTarget(c); if(!t) return '';
     const rec = drinkNotes.get(c.id), got = rec && rec.map.get(t.n);
-    if(got) return '<div class="drink done" title="다짐 메모에 기록됨">✓ 축하음료 전달<small>' + (t.late ? t.n + '회 · ' : '') + hhmm(got.at) + (got.by ? ' · ' + esc(got.by) : '') + '</small></div>';
+    if(got) return '<div class="drink done" title="' + (got.pending ? '다짐이 바빠서 기록 대기 중 · 자동으로 기록됩니다' : '다짐 메모에 기록됨') + '">✓ 축하음료 전달<small>' + (t.late ? t.n + '회 · ' : '') + hhmm(got.at) + (got.pending ? ' · 다짐에 기록 중' : (got.by ? ' · ' + esc(got.by) : '')) + '</small></div>';
     if(!rec) return '<div class="drink wait">⭐ 출석 축하음료 ⭐<small>확인 중…</small></div>';
     return '<button type="button" class="drink" data-drink="' + esc(c.id) + '" data-n="' + t.n + '">⭐ 출석 축하음료 드리기 ⭐<small>' + (t.late ? '지난번 ' + t.n + '회 못 드림 · ' : '') + '누르면 완료</small></button>';
   }
@@ -1095,24 +1095,48 @@
     try{ await fetchDrinkNotes(ids); }catch(e){ if(e instanceof AuthError){ lockScreen(); return; } }
     list.forEach((c)=>{ if(ids.indexOf(c.id) >= 0) patchCard(c); });
   }
-  document.addEventListener('click', async (e)=>{
+  // 누른 기록은 먼저 이 컴퓨터에 저장해 바로 '전달'로 보이고, 다짐 메모는 다짐 요청이 몰려도 될 때까지 자동으로 다시 쓴다
+  const DP_KEY = 'rf_drink_pending_v1';
+  const dpLoad = ()=>{ try{ return JSON.parse(localStorage.getItem(DP_KEY) || '[]') || []; }catch(e){ return []; } };
+  const dpSave = (a)=>{ try{ localStorage.setItem(DP_KEY, JSON.stringify(a)); }catch(e){} };
+  function dpOverlay(id, rec){ dpLoad().forEach((p)=>{ if(p.id === id && !rec.map.has(p.n)) rec.map.set(p.n, { at: p.at, by: '', pending: true }); }); }
+  function dpDone(p, note){
+    dpSave(dpLoad().filter((x)=> !(x.id === p.id && x.n === p.n)));
+    const rec = drinkNotes.get(p.id) || { at: Date.now(), map: new Map() };
+    rec.map.set(p.n, { at: note && note.createdAt ? Date.parse(note.createdAt) : p.at, by: (note && note.account && note.account.name) || '' });
+    drinkNotes.set(p.id, rec); drinkMonth.clear();
+    cards.filter((c)=> c.id === p.id).forEach(patchCard);
+  }
+  let dpBusy = false, dpTimer = 0;
+  async function dpFlush(){
+    if(dpBusy) return; dpBusy = true; clearTimeout(dpTimer);
+    try{
+      for(const p of dpLoad()){
+        if(p.tries > 0){   // 지난번에 응답을 못 받았으면 이미 써졌는지 먼저 확인 (메모 두 번 안 쓰게)
+          const r = await gql(DRINK_NOTES_Q([p.id]), {}, { now: true });
+          const np = r && r.a0 && r.a0.notesPaged, m = parseDrinkNotes(np && np.data);
+          if(m.has(p.n)){ const g = m.get(p.n); dpDone(p, { createdAt: new Date(g.at).toISOString(), account: { name: g.by } }); continue; }
+        }
+        dpSave(dpLoad().map((x)=> x.id === p.id && x.n === p.n ? Object.assign(x, { tries: (x.tries || 0) + 1 }) : x));
+        const r = await gql(DRINK_CREATE_Q, { id: p.id, in: p.in }, { now: true });
+        dpDone(p, r && r.managerMembers && r.managerMembers.createNote);
+      }
+    }catch(err){ if(err instanceof AuthError){ dpBusy = false; lockScreen(); return; } }
+    dpBusy = false;
+    if(dpLoad().length) dpTimer = setTimeout(dpFlush, 15e3);
+  }
+  setTimeout(dpFlush, 3e3);
+  document.addEventListener('click', (e)=>{
     const b = e.target.closest('button.drink[data-drink]'); if(!b) return;
     e.stopPropagation();
     const id = b.getAttribute('data-drink'), n = +b.getAttribute('data-n');
-    b.disabled = true; b.innerHTML = '기록하는 중…';
-    try{
-      const now = Date.now(), dd = todayKst();
-      const r = await gql(DRINK_CREATE_Q, { id, in: { title: DRINK_TITLE + n + '회', content: n + '회 출석 축하음료 전달 · ' + Number(dd.slice(5, 7)) + '.' + Number(dd.slice(8)) + ' ' + hhmm(now) } });
-      const note = r && r.managerMembers && r.managerMembers.createNote;
-      const rec = drinkNotes.get(id) || { at: Date.now(), map: new Map() };
-      rec.map.set(n, { at: note ? Date.parse(note.createdAt) : now, by: (note && note.account && note.account.name) || '' });
-      drinkNotes.set(id, rec);
-      drinkMonth.clear();
-      cards.filter((c)=> c.id === id).forEach(patchCard);
-    }catch(err){
-      if(err instanceof AuthError){ lockScreen(); return; }
-      b.disabled = false; b.innerHTML = '⭐ 출석 축하음료 드리기 ⭐<small>기록 실패 · 다시 눌러주세요</small>';
-    }
+    const now = Date.now(), dd = todayKst();
+    const p = { id, n, at: now, tries: 0, in: { title: DRINK_TITLE + n + '회', content: n + '회 출석 축하음료 전달 · ' + Number(dd.slice(5, 7)) + '.' + Number(dd.slice(8)) + ' ' + hhmm(now) } };
+    if(!dpLoad().some((x)=> x.id === id && x.n === n)) dpSave(dpLoad().concat([p]));
+    const rec = drinkNotes.get(id) || { at: Date.now(), map: new Map() };
+    rec.map.set(n, { at: now, by: '', pending: true }); drinkNotes.set(id, rec); drinkMonth.clear();
+    cards.filter((c)=> c.id === id).forEach(patchCard);
+    dpFlush();
   }, true);
 
   // ---------- 출석 축하음료 누적 (일별 달력 · 그날 명단 · 놓친 회원 · 직원별) ----------
