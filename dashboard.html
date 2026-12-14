@@ -734,7 +734,7 @@
       if(now < RL.coolUntil){ if(!bg && i >= 6) throw new RateLimitError('cool'); await sleep(Math.min(5e3, RL.coolUntil - now + 50)); continue; }
       const used = rlUsed();
       const server = RL.remain != null && now - RL.remainAt < RL_WIN ? RL.remain : 300;
-      const okLocal = used + units <= (bg ? 90 : RL_LOCAL_MAX);
+      const okLocal = used + units <= (bg ? 40 : 100);
       const okServer = server - units >= (bg ? RL_BG_RESERVE : 40);
       if(okLocal && okServer) return;
       await sleep(bg ? 5e3 : 1500);
@@ -1433,6 +1433,45 @@
 
   // ================= 요약판 =================
   const dayCount = new Map();      // 'YYYY-MM-DD' → 출석 인원 (지난 날은 바뀌지 않으니 한 번만 물어봄)
+  try{ const dc = JSON.parse(localStorage.getItem('rf_daycnt_v1') || '{}'); Object.keys(dc).forEach((d)=> dayCount.set(d, dc[d])); }catch(e){}
+  function saveDayCount(){ try{ const o = {}, lim = addDays(todayKst(), -70); dayCount.forEach((v, d)=>{ if(v != null && d >= lim && d < todayKst()) o[d] = v; }); localStorage.setItem('rf_daycnt_v1', JSON.stringify(o)); }catch(e){} }
+  // 그날 출석한 회원 id 목록 (출석 화면 기록 기준). 지난 날은 바뀌지 않으니 이 기기에 저장해 두고 다시 묻지 않는다
+  const dayAttMem = new Map();
+  const dayAttFly = new Map();
+  function dayAttIds(day){   // 같은 날을 동시에 두 번 묻지 않게
+    if(dayAttFly.has(day)) return dayAttFly.get(day);
+    const pr = dayAttIds0(day).finally(()=> dayAttFly.delete(day)); dayAttFly.set(day, pr); return pr;
+  }
+  async function dayAttIds0(day){
+    const today = todayKst();
+    if(day === today && viewDate === today && cards.length) return cards.map((c)=> c.id);
+    if(day < today){
+      if(dayAttMem.has(day)) return dayAttMem.get(day);
+      try{ const v = JSON.parse(localStorage.getItem('rf_dayatt_' + day) || 'null'); if(v){ dayAttMem.set(day, v); return v; } }catch(e){}
+    }
+    const pp = { startDate: new Date(dayStart(day)).toISOString(), endDate: new Date(dayEnd(day)).toISOString() };
+    const ids = new Set(); let last = null;
+    for(let i = 0; i < 30; i++){
+      const d = await gql(LIST_Q, { p: pp, last, limit: 100 });
+      const page = (d && d.touchScreenHistories) || [];
+      page.forEach((h)=>{ if(h && h.result === 'SUCCESS' && h.member && h.member.memberId) ids.add(h.member.memberId); });
+      if(page.length < 100) break;
+      last = page[page.length - 1].id;
+    }
+    const arr = [...ids];
+    if(day < today){
+      dayAttMem.set(day, arr);
+      try{ localStorage.setItem('rf_dayatt_' + day, JSON.stringify(arr));
+        const lim = addDays(today, -45); Object.keys(localStorage).forEach((k)=>{ if(k.indexOf('rf_dayatt_') === 0 && k.slice(10) < lim) localStorage.removeItem(k); }); }catch(e){}
+    }
+    return arr;
+  }
+  // 최근 n일: 날짜 → 그날 출석한 회원 Set
+  async function attDays(n){
+    const today = todayKst(), m = new Map();
+    for(let i = 0; i < n; i++){ const d = addDays(today, -i); m.set(d, new Set(await dayAttIds(d))); }
+    return m;
+  }
   const dayRate = new Map();       // 'YYYY-MM-DD' → 출석률 %
   let dashAt = 0, dashMonths = {}, absentAt = 0, liveValid = null, liveValidNow = null, goalAt = 0, validGoal = null;
   const fmt = (n)=> n == null ? '-' : Number(n).toLocaleString('ko-KR');
@@ -1473,10 +1512,12 @@
         $('kExpireSub').textContent = '내일 만료 ' + (expN == null ? NA : fmt(expN) + '명');
       }
       const nowMs = Date.now();
+      const yFresh = !window.__rfY || nowMs - window.__rfY.at > 5 * 60e3;
       const [tCount, yNow] = await Promise.all([
         safe(()=> countBetween(dayStart(today), dayEnd(today), gql)),
-        safe(()=> countBetween(dayStart(addDays(today, -1)), nowMs - 864e5, gql)),
+        yFresh ? safe(()=> countBetween(dayStart(addDays(today, -1)), nowMs - 864e5, gql)) : Promise.resolve(window.__rfY.v),
       ]);
+      if(yFresh && yNow != null) window.__rfY = { at: nowMs, v: yNow };
       if(tCount != null) dayCount.set(today, tCount);
       const tp = pctOf(today);
       $('kToday').innerHTML = fmt(tCount) + '<small>명' + (tp != null ? ' · ' + tp + '%' : '') + '</small>';
@@ -1513,7 +1554,8 @@
       const monthDays = []; for(let d = today.slice(0, 8) + '01'; d <= today; d = addDays(d, 1)) monthDays.push(d);
       const need = [...new Set(days.concat(monthDays))].filter((d)=> d !== today && !dayCount.has(d));
       let k = 0;
-      await Promise.all(Array.from({ length: 6 }, async ()=>{ while(k < need.length){ const d = need[k++]; dayCount.set(d, await safe(()=> countBetween(dayStart(d), dayEnd(d), gql))); } }));
+      await Promise.all(Array.from({ length: 2 }, async ()=>{ while(k < need.length){ const d = need[k++]; dayCount.set(d, await safe(()=> countBetween(dayStart(d), dayEnd(d), gql))); } }));
+      if(need.length) saveDayCount();
       // 이번 달 누적 출석 (날마다 출석한 인원을 더한 값)
       let monthSum = 0, monthKnown = true;
       monthDays.forEach((d)=>{ const v = dayCount.get(d); if(v == null) monthKnown = false; else monthSum += v; });
@@ -2247,15 +2289,9 @@
         const g = (m.purchasedProducts || []).filter((p)=> p && p.category === 'general' && p.startDate).map((p)=> kstDate(Date.parse(p.startDate))).sort();
         if(g.length && g[0] >= from && g[0] <= today) list.push(Object.assign(toMember(m, today), { start: g[0] }));
       });
-      let k = 0;
-      await Promise.all(Array.from({ length: 3 }, async ()=>{ while(k < list.length){ const c = list[k++];
-        try{
-          const r = await gql(NB_ATT_Q, { id: c.id, d: { gte: new Date(dayStart(c.start)).toISOString(), lte: new Date(Date.now() + 36e5).toISOString() } });
-          const dset = new Set(((r.managerMembers && r.managerMembers.attendances) || []).filter((a)=> a.status === 'ATTEND').map((a)=> kstDate(Date.parse(a.attendAt))));
-          c.visits = dset.size;
-          c.days30 = [...dset].filter((d)=> d >= c.start && d <= addDays(c.start, 29)).sort();
-        }catch(e){ if(e instanceof AuthError) throw e; c.visits = null; }
-      } }));
+      const dm = await attDays(30);   // 다짐 요청 아끼기: 회원마다 묻지 않고 최근 30일 날짜별 출석 명단으로 센다
+      list.forEach((c)=>{ const ds = []; dm.forEach((set, d)=>{ if(d >= c.start && set.has(c.id)) ds.push(d); });
+        c.visits = ds.length; c.days30 = ds.filter((d)=> d <= addDays(c.start, 29)).sort(); });
       try{ await enrichMembers(list, true); }catch(e){ if(e instanceof AuthError) throw e; }   // 누적 출석 → 띠 색 동그라미
       list.forEach((c)=>{
         c.day = daysBetween(today, c.start) + 1;                       // 첫 30일 중 며칠째
@@ -2304,14 +2340,9 @@
     if(!vrAt && nbMode === 'valid') box.innerHTML = '<div class="mempty">불러오는 중…</div>';
     try{
       const all = (await loadValidMembers()).map((m)=> toMember(m, today));
-      const gte = new Date(dayStart(addDays(today, -29))).toISOString(), lte = new Date(Date.now() + 36e5).toISOString();
-      for(let i = 0; i < all.length; i += 80){
-        const part = all.slice(i, i + 80);
-        const q = 'query RunFitStaffValid30 { ' + part.map((m, x)=> 'a' + x + ': managerMembers { attendances(memberId: "' + String(m.id).replace(/[^\w-]/g, '') + '", date: {gte: "' + gte + '", lte: "' + lte + '"}, paging: {limit: 100, offset: 0}) { status attendAt } }').join(' ') + ' }';
-        const r = await gql(q, {});
-        part.forEach((m, x)=>{ const a = (r && r['a' + x] && r['a' + x].attendances) || [];
-          m.n30 = new Set(a.filter((z)=> z.status === 'ATTEND' && z.attendAt).map((z)=> kstDate(Date.parse(z.attendAt)))).size; });
-      }
+      const dm = await attDays(30), cnt = new Map();   // 다짐 요청 아끼기: 날짜별 출석 명단 30개로 센다 (지난 날은 저장해 둠)
+      dm.forEach((set)=> set.forEach((id)=> cnt.set(id, (cnt.get(id) || 0) + 1)));
+      all.forEach((m)=>{ m.n30 = cnt.get(m.id) || 0; });
       try{ await loadHolds(all.map((m)=> m.id)); }catch(e){ if(e instanceof AuthError) throw e; }
       all.forEach((m)=>{ m.st = holdMap.has(m.id) ? 'hold' : m.n30 >= VR_OK ? 'ok' : m.n30 >= VR_WARN ? 'warn' : 'risk'; });
       const ord = { risk: 0, warn: 1, ok: 2, hold: 3 };
@@ -2930,6 +2961,7 @@
   // 오늘 화면: 출석 감지 신호가 오면 바로, 그 외엔 20초마다 확인. 자정이 지나면 새 날짜로 넘어간다.
   let lastToday = todayKst();
   function tick(){
+    if(document.hidden) return;   // 안 보이는 탭(뒤에 깔린 탭)은 다짐에 묻지 않음
     const t = todayKst();
     if(t !== lastToday){ const wasToday = viewDate === lastToday; lastToday = t; if(wasToday){ goDate(t); return; } }
     if(viewDate === t || authed === false) load();
