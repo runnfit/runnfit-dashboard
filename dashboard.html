@@ -1108,6 +1108,7 @@
     rec.map.set(p.n, { at: note && note.createdAt ? Date.parse(note.createdAt) : p.at, by: (note && note.account && note.account.name) || '' });
     drinkNotes.set(p.id, rec); drinkMonth.clear();
     cards.filter((c)=> c.id === p.id).forEach(patchCard);
+    refreshExp(p.id);   // 펼쳐 둔 노트·메모에도 방금 쓴 음료 메모가 바로 보이게
   }
   let dpBusy = false, dpTimer = 0;
   async function dpFlush(){
@@ -2154,6 +2155,11 @@
       cexpCache.set(id, { t: Date.now(), html });
     }catch(e){ if(e instanceof AuthError){ lockScreen(); return; } cexpCache.set(id, { t: 0, html: '<div class="popempty">불러오지 못했어요</div>' }); }
     if(expId === id) placeExp();
+  }
+  async function refreshExp(id){
+    cexpCache.delete(id);
+    if(expId !== id || !memberDetailHtml) return;
+    try{ const html = await memberDetailHtml({ id }); cexpCache.set(id, { t: Date.now(), html }); if(expId === id) placeExp(); }catch(e){}
   }
   grid.addEventListener('click', (e)=>{
     if(e.target.closest('a, button, .cardexp')) return;
