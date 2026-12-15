@@ -721,7 +721,7 @@
   // 화면에 바로 필요한 한두 건(출석 카드)은 먼저, 여러 명을 한 번에 묻는 배경 작업은 남은 한도가 넉넉할 때만 보낸다.
   class RateLimitError extends Error {}
   const RL = { log: [], remain: null, remainAt: 0, coolUntil: 0 };
-  const RL_WIN = 60e3, RL_LOCAL_MAX = 150, RL_BG_RESERVE = 150;   // 다짐 출석 화면 자체(출석 감지·웰컴 화면)가 쓸 몫을 항상 남겨둔다
+  const RL_WIN = 60e3, RL_LOCAL_MAX = 150, RL_BG_RESERVE = 60;   // 다짐 출석 화면 자체(출석 감지·웰컴 화면)가 쓸 몫을 항상 남겨둔다
   const rlUnits = (q)=> Math.max(1, (String(q).match(/\b(by|attendances|purchasedProducts|notesPaged|list|createNote|touchScreenHistories|dashboard)\s*\(/g) || []).length);
   const rlUsed = ()=>{ const t = Date.now() - RL_WIN; RL.log = RL.log.filter((x)=> x.t > t); return RL.log.reduce((a, x)=> a + x.u, 0); };
   const sleep = (ms)=> new Promise((r)=> setTimeout(r, ms));
@@ -1554,6 +1554,7 @@
       const monthDays = []; for(let d = today.slice(0, 8) + '01'; d <= today; d = addDays(d, 1)) monthDays.push(d);
       const need = [...new Set(days.concat(monthDays))].filter((d)=> d !== today && !dayCount.has(d));
       let k = 0;
+      if(need.length) try{ drawChart(days, today); }catch(e){}
       await Promise.all(Array.from({ length: 2 }, async ()=>{ while(k < need.length){ const d = need[k++]; dayCount.set(d, await safe(()=> countBetween(dayStart(d), dayEnd(d), gql))); } }));
       if(need.length) saveDayCount();
       // 이번 달 누적 출석 (날마다 출석한 인원을 더한 값)
@@ -2334,6 +2335,8 @@
   const VR_WARN = 8, VR_OK = 12;   // 0~7 위험 · 8~11 주의 · 12회 이상 습관
   let nbMode = 'new'; try{ if(localStorage.getItem('rf_nbmode') === 'valid') nbMode = 'valid'; }catch(e){}
   let vrAt = 0, vrBusy = false, vrList = [];
+  try{ const sv = JSON.parse(localStorage.getItem('rf_vr_v1') || 'null');
+    if(sv && sv.day === todayKst() && Array.isArray(sv.list)){ vrList = sv.list; vrAt = sv.at; setTimeout(()=>{ try{ v30Status.clear(); vrList.forEach((m)=> v30Status.set(m.id, m.n30)); drawValid30(); render(); vrAt = 1; }catch(e){} }, 0); } }catch(e){}   // vrAt=1 → 다시 계산은 뒤에서
   async function loadValid30(today, force){
     const box = $('newbies'); if(!box || vrBusy || (!force && Date.now() - vrAt < 2 * 3600e3)) return;
     vrBusy = true;
@@ -2348,6 +2351,7 @@
       const ord = { risk: 0, warn: 1, ok: 2, hold: 3 };
       all.sort((a, b)=> ord[a.st] - ord[b.st] || a.n30 - b.n30 || (b.days == null ? 1e9 : b.days) - (a.days == null ? 1e9 : a.days));
       vrList = all; vrAt = Date.now();
+      try{ localStorage.setItem('rf_vr_v1', JSON.stringify({ day: today, at: vrAt, list: all.map((m)=> ({ id: m.id, name: m.name, n30: m.n30, st: m.st, days: m.days })) })); }catch(e){}
       v30Status.clear(); all.forEach((m)=> v30Status.set(m.id, m.n30));
       render();   // 출석 카드 불 반영
       drawValid30();
