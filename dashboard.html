@@ -955,6 +955,9 @@
   }
   const grid = $('grid'), notice = $('notice');
   let viewDate = todayKst();
+  // 빠른 모드 상태 (아래 fastMode에서 정함). 'follower'·'pending'이면 다짐에 직접 묻지 않고 대표 기기 결과를 받는다
+  var FMx = { mode: 'off', follow(){ return this.mode === 'follower' || this.mode === 'pending'; } };
+  try{ if(JSON.parse(localStorage.getItem('rf_fm_v1') || 'null')) FMx.mode = 'pending'; }catch(e){}
   let cards = [];
   const detailCache = new Map();   // memberId|date|출석시각 → 상세 (창 닫으면 사라짐)
   let loading = false, pollTimer = null, authed = null;
@@ -1373,6 +1376,7 @@
 
   async function load(){
     if(loading) return;
+    if(FMx.follow() && viewDate === todayKst()) return;   // 빠른 모드: 대표 기기에서 받음
     loading = true;
     const date = viewDate;
     try{
@@ -1401,6 +1405,7 @@
   function rlRetry(date){ if(rlRetryTimer) return; setLive(true, '다짐 요청이 많아 잠시 기다리는 중…'); rlRetryTimer = setTimeout(()=>{ rlRetryTimer = null; if(date === viewDate) loadDetails(date); }, 20e3); }
   function mcFromCard(c){ if(c && c.id && c.detail && c.detail.count != null) mcPut(c.id, { t: c.detail.count, tAt: Date.now() }); }
   async function loadDetails(date){
+    if(FMx.follow() && date === todayKst()) return;
     const todo = cards.filter((c)=> !c.detail);
     let i = 0;
     const worker = async ()=>{
@@ -1478,7 +1483,7 @@
 
   let summaryBusy = false;
   async function loadSummary(){
-    if(summaryBusy) return;
+    if(summaryBusy || FMx.follow()) return;
     summaryBusy = true;
     try{
       const today = todayKst();
@@ -2281,6 +2286,7 @@
     const NB_ATT_Q = 'query RunFitStaffNewAtt($id: String!, $d: DateFilterInput!) { managerMembers { attendances(memberId: $id, date: $d, paging: {limit: 300, offset: 0}) { status attendAt } } }';
   let nbAt = 0, nbBusy = false, nbList = [];
   async function loadNewbies(today){
+    if(FMx.follow()) return;
     const box = $('newbies'); if(!box || nbBusy || Date.now() - nbAt < 10 * 60e3) return;
     nbBusy = true;
     try{
@@ -2338,6 +2344,7 @@
   try{ const sv = JSON.parse(localStorage.getItem('rf_vr_v1') || 'null');
     if(sv && sv.day === todayKst() && Array.isArray(sv.list)){ vrList = sv.list; vrAt = sv.at; setTimeout(()=>{ try{ v30Status.clear(); vrList.forEach((m)=> v30Status.set(m.id, m.n30)); drawValid30(); render(); vrAt = 1; }catch(e){} }, 0); } }catch(e){}   // vrAt=1 → 다시 계산은 뒤에서
   async function loadValid30(today, force){
+    if(FMx.follow() && !force) return;
     const box = $('newbies'); if(!box || vrBusy || (!force && Date.now() - vrAt < 2 * 3600e3)) return;
     vrBusy = true;
     if(!vrAt && nbMode === 'valid') box.innerHTML = '<div class="mempty">불러오는 중…</div>';
@@ -2442,6 +2449,7 @@
     for(let t = 0; t < 40 && !beltAll; t++) await new Promise((r)=> setTimeout(r, 500));
   }
   async function loadBeltCounts(force){
+    if(FMx.follow() && !force) return;
     const box = $('beltTiles'); if(!box || beltBusy || (!force && Date.now() - beltAt < 10 * 60e3)) return;
     beltBusy = true;
     try{
@@ -2823,7 +2831,7 @@
 
     // ---------- 10분마다 회원권·홀딩·전화번호 맞추기 ----------
     async function periodic(){
-      if(!auth || st.running) return;
+      if(!auth || st.running || FMx.follow()) return;
       st.running = true;
       try{ await syncMembers(false); st.ok = Date.now(); st.err = ''; }
       catch(e){ if(!(e instanceof AuthError)) st.err = e.message || String(e); }
@@ -2964,8 +2972,242 @@
 
   // 오늘 화면: 출석 감지 신호가 오면 바로, 그 외엔 20초마다 확인. 자정이 지나면 새 날짜로 넘어간다.
   let lastToday = todayKst();
+  // ================= 빠른 모드: 지점마다 한 기기만 다짐에서 받고, 나머지 기기는 암호로 잠근 결과를 받아서 바로 보여준다 =================
+  // - 켜려면 이 기기에서 '빠른 모드'를 누르고 지점 비밀번호를 한 번 넣는다. 비밀번호 자체는 어디에도 저장하지 않는다.
+  // - 서버(Firebase)에는 지점 비밀번호로 암호화한 덩어리만 올라간다. 비밀번호를 모르면 서버 관리자도 내용을 못 읽는다.
+  // - 대표 기기는 켜져 있는 기기 중 하나가 자동으로 맡고, 1분 넘게 소식이 없으면 다른 기기가 이어받는다.
+  (function fastMode(){
+    const FBK = 'AIzaSyBbE0ktG6f5t-1xvVEg56f18DE_QdtIrts', DOCS = 'https://firestore.googleapis.com/v1/projects/runnfit-member/databases/(default)/documents';
+    const LSK = 'rf_fm_v1';
+    const gym = (()=>{ let g = ''; try{ g = new URLSearchParams(parent.location.search).get('gymId') || ''; }catch(e){} if(!g) try{ g = new URLSearchParams(location.search).get('gymId') || ''; }catch(e){} return (g || CFG.GYM_ID || '68c8836d-1c93-487b-8d9b-ca455d534d99').toLowerCase().replace(/[^a-z0-9-]/g, ''); })();
+    const EMAIL = 'dash-' + gym + '@runnfit-dash.app';
+    let dev = ''; try{ dev = localStorage.getItem('rf_fm_dev') || ''; if(!dev){ dev = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('rf_fm_dev', dev); } }catch(e){ dev = 'x' + Date.now(); }
+    let cfg = null; try{ cfg = JSON.parse(localStorage.getItem(LSK) || 'null'); if(cfg && cfg.gym !== gym) cfg = null; }catch(e){}
+    let aesKey = null, idTok = null, idExp = 0, err = '';
+    let metaUT = null, metaSeenAt = 0, metaAt = 0, have = {}, sent = {}, lastBeat = 0, timer = null;
+    const SECS = ['today', 'sum', 'belt', 'vr', 'nb'];
+
+    // ---------- 암호 ----------
+    const te = new TextEncoder(), td = new TextDecoder();
+    const b64 = (u8)=>{ let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+    const unb64 = (s)=> Uint8Array.from(atob(s), (c)=> c.charCodeAt(0));
+    async function derive(pw){
+      const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveBits']);
+      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: te.encode('runnfit-dash|' + gym), iterations: 200000, hash: 'SHA-256' }, base, 512));
+      return { k: b64(bits.slice(0, 32)), p: 'rf' + [...bits.slice(32)].map((b)=> b.toString(16).padStart(2, '0')).join('') };
+    }
+    async function key(){ if(!aesKey && cfg) aesKey = await crypto.subtle.importKey('raw', unb64(cfg.k), 'AES-GCM', false, ['encrypt', 'decrypt']); return aesKey; }
+    const canZip = typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined';
+    async function pipe(u8, s){ return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(s)).arrayBuffer()); }
+    async function seal(obj){
+      let d = te.encode(JSON.stringify(obj)), z = 0;
+      if(canZip){ d = await pipe(d, new CompressionStream('gzip')); z = 1; }
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(), d));
+      const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+      return { c: b64(out), z };
+    }
+    async function open(c, z){
+      const u = unb64(c);
+      let d = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, await key(), u.slice(12)));
+      if(z) d = await pipe(d, new DecompressionStream('gzip'));
+      return JSON.parse(td.decode(d));
+    }
+
+    // ---------- Firebase 로그인 (지점 계정) ----------
+    async function idp(path, body){
+      const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:' + path + '?key=' + FBK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(()=> ({})); return { ok: r.ok, j, msg: (j.error && j.error.message) || '' };
+    }
+    function useTok(j){ idTok = j.idToken || j.id_token; idExp = Date.now() + (Number(j.expiresIn || j.expires_in || 3600) - 120) * 1e3; }
+    async function tok(){
+      if(idTok && Date.now() < idExp) return idTok;
+      if(!cfg || !cfg.p) throw new Error('nocfg');
+      const r = await idp('signInWithPassword', { email: EMAIL, password: cfg.p, returnSecureToken: true });
+      if(!r.ok){ if(/INVALID|NOT_FOUND|DISABLED/.test(r.msg)) throw new Error('지점 비밀번호가 바뀌었어요. 빠른 모드를 다시 켜주세요.'); throw new Error('서버에 닿지 않아요'); }
+      useTok(r.j); return idTok;
+    }
+
+    // ---------- Firestore ----------
+    const P = 'dash/' + gym;
+    async function fs(method, path, body, q){
+      const r = await fetch(DOCS + '/' + path + (q ? '?' + q : ''), { method, headers: { Authorization: 'Bearer ' + await tok(), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+      if(r.status === 404 && method === 'GET') return null;
+      const j = await r.json().catch(()=> ({}));
+      if(r.status === 403) throw new Error('rules');
+      if(!r.ok){ const e = new Error((j.error && j.error.status) || ('http ' + r.status)); e.status = r.status; throw e; }
+      return j;
+    }
+    const num = (f)=> f ? Number(f.integerValue || f.doubleValue || 0) : 0;
+    function metaFields(v){ const vv = {}; Object.keys(v).forEach((k)=>{ vv[k] = { integerValue: String(v[k]) }; });
+      return { fields: { dev: { stringValue: dev }, at: { integerValue: String(Date.now()) }, v: { mapValue: { fields: vv } } } }; }
+
+    // ---------- 대표 기기: 지금 화면 상태를 묶어서 올림 ----------
+    const strip = (list)=> (list || []).map((m)=>{ const o = Object.assign({}, m); delete o._pp; return o; });
+    const TILE_IDS = ['kTodayTile', 'kValidTile', 'kExpireTile', 'kAbsentHalf', 'kActiveHalf'];
+    function build(name){
+      const today = todayKst();
+      if(name === 'today') return viewDate === today && authed && cards.length ? { day: today, cards } : null;
+      if(name === 'sum'){ if(!$('kToday') || $('kToday').textContent === '-') return null;
+        const tiles = {}; TILE_IDS.forEach((id)=>{ const el = $(id); if(el) tiles[id] = el.innerHTML; });
+        return { day: today, tiles, dayCount: [...dayCount], dayRate: [...dayRate], dashMonths, liveValid, liveValidNow, validGoal }; }
+      if(name === 'belt') return beltAll ? { list: strip(beltAll), old: [...oldStatus] } : null;
+      if(name === 'vr') return vrAt > 1 && vrList.length ? { day: today, list: strip(vrList), v30: [...v30Status], hold: [...holdMap] } : null;
+      if(name === 'nb') return nbAt ? { day: today, list: strip(nbList), st: [...nbStatus] } : null;
+      return null;
+    }
+    async function publish(){
+      let changed = false;
+      for(const name of SECS){
+        const o = build(name); if(!o) continue;
+        const s = JSON.stringify(o); if(sent[name] === s) continue;
+        const sl = await seal(o), at = Date.now();
+        await fs('PATCH', P + '/s/' + name, { fields: { c: { stringValue: sl.c }, z: { integerValue: String(sl.z) }, at: { integerValue: String(at) } } });
+        sent[name] = s; have[name] = at; changed = true;
+      }
+      if(changed || Date.now() - lastBeat > 25e3){
+        const j = await fs('PATCH', P, metaFields(have), metaUT ? 'currentDocument.updateTime=' + encodeURIComponent(metaUT) : 'currentDocument.exists=false');
+        metaUT = j.updateTime; lastBeat = Date.now(); metaAt = Date.now();
+      }
+    }
+
+    // ---------- 받는 기기: 바뀐 것만 받아서 화면에 넣음 ----------
+    function apply(name, o){
+      const today = todayKst();
+      if(name === 'today'){
+        if(o.day !== today || viewDate !== today) return;
+        cards = o.cards || []; cards.forEach((c)=>{ if(c.detail) detailCache.set(c.id + '|' + c.date + '|' + c.t, c.detail); });
+        authed = true; $('summary').classList.remove('hidden'); hideNotice();
+        render(); try{ loadDrinks(cards); }catch(e){}
+      } else if(name === 'sum'){
+        if(o.day !== today) return;
+        Object.keys(o.tiles || {}).forEach((id)=>{ const el = $(id); if(el) el.innerHTML = o.tiles[id]; });
+        (o.dayCount || []).forEach(([d, v])=> dayCount.set(d, v)); (o.dayRate || []).forEach(([d, v])=> dayRate.set(d, v));
+        if(o.dashMonths) dashMonths = o.dashMonths; liveValid = o.liveValid; liveValidNow = o.liveValidNow; if(o.validGoal) validGoal = o.validGoal;
+      } else if(name === 'belt'){
+        beltAll = o.list; beltAt = Date.now(); oldStatus.clear(); (o.old || []).forEach(([k, v])=> oldStatus.set(k, v));
+        drawBeltTiles(); render();
+      } else if(name === 'vr'){
+        vrList = o.list || []; vrAt = Date.now();
+        v30Status.clear(); (o.v30 || []).forEach(([k, v])=> v30Status.set(k, v));
+        holdMap.clear(); (o.hold || []).forEach(([k, v])=> holdMap.set(k, v));
+        drawValid30(); render();
+      } else if(name === 'nb'){
+        nbList = o.list || []; nbAt = Date.now(); nbStatus.clear(); (o.st || []).forEach(([k, v])=> nbStatus.set(k, v));
+        drawNewbies(nbList); render();
+      }
+    }
+    async function pull(v){
+      for(const name of SECS){
+        if(!v[name] || have[name] === v[name]) continue;
+        const d = await fs('GET', P + '/s/' + name); if(!d || !d.fields) continue;
+        try{ apply(name, await open(d.fields.c.stringValue, num(d.fields.z))); }catch(e){ if(e && e.name === 'OperationError') throw new Error('지점 비밀번호가 바뀌었어요. 빠른 모드를 다시 켜주세요.'); throw e; }
+        have[name] = v[name];
+      }
+      if(viewDate === todayKst() && v.today) setLive(true, '빠른 모드 · ' + hhmm(metaAt) + ' 갱신');
+    }
+
+    // ---------- 대표 정하기 + 주기 ----------
+    function setMode(m){
+      const was = FMx.mode; FMx.mode = m; paint();
+      if(m === 'leader' && was !== 'leader'){ sent = {}; lastBeat = 0; loading = false; load(); loadSummary(); }
+      if((m === 'off' || m === 'err') && FMx.follow.call({ mode: was })){ loading = false; load(); loadSummary(); }
+    }
+    async function claim(force){
+      const j = await fs('PATCH', P, metaFields({}), metaUT ? 'currentDocument.updateTime=' + encodeURIComponent(metaUT) : 'currentDocument.exists=false').catch((e)=>{ if(e.status === 400 || e.status === 409 || e.status === 404) return null; throw e; });
+      if(!j) return false;
+      metaUT = j.updateTime; metaAt = Date.now(); lastBeat = Date.now(); have = {}; setMode('leader'); return true;
+    }
+    async function step(){
+      if(!cfg) return;
+      try{
+        if(FMx.mode === 'leader'){
+          try{ await publish(); }catch(e){ if(e.status === 400 || e.status === 409 || e.status === 404){ metaUT = null; setMode('follower'); } else throw e; }
+        } else {
+          const m = await fs('GET', P);
+          if(!m){ await claim(); }
+          else {
+            if(m.updateTime !== metaUT){ metaUT = m.updateTime; metaSeenAt = Date.now(); }
+            const f = m.fields || {}; metaAt = num(f.at);
+            if(f.dev && f.dev.stringValue === dev){ setMode('leader'); }
+            else if(Date.now() - metaSeenAt > 100e3){ await claim(); }   // 대표 기기가 1분 반 넘게 소식 없음 → 이어받기
+            else {
+              if(FMx.mode !== 'follower') setMode('follower');
+              const v = {}; const vf = (f.v && f.v.mapValue && f.v.mapValue.fields) || {}; Object.keys(vf).forEach((k)=>{ v[k] = num(vf[k]); });
+              await pull(v);
+            }
+          }
+        }
+        err = ''; paint();
+      }catch(e){
+        err = e.message === 'rules' ? '서버 설정(보안 규칙)이 아직이에요' : (e.message || '확인 필요');
+        if(FMx.mode !== 'leader' && FMx.mode !== 'err') setMode('err'); else paint();
+      }
+    }
+    function start(){ clearInterval(timer); if(!cfg){ FMx.mode = 'off'; paint(); return; } if(FMx.mode === 'off') FMx.mode = 'pending'; step(); timer = setInterval(()=>{ if(!document.hidden || FMx.mode === 'leader') step(); }, 10e3); }
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && cfg) step(); });
+
+    // ---------- 화면 ----------
+    const css = document.createElement('style');
+    css.textContent = '#fmBtn{border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:13px;padding:7px 13px;cursor:pointer;white-space:nowrap;margin-left:10px}#fmBtn.on{background:#fff;color:#0B2A7A}#fmBtn.bad{background:#fde8e8;color:#b42318}#fmBtn i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:6px;vertical-align:1px}' +
+      '.fmpop{position:fixed;inset:0;background:rgba(10,20,50,.45);display:flex;align-items:center;justify-content:center;z-index:9999}.fmpop.hidden{display:none}.fmbox{background:#fff;border-radius:16px;padding:22px 24px;width:380px;max-width:92vw;color:#111;font-size:14px;line-height:1.6}.fmbox h3{margin:0 0 6px;font-size:18px}.fmbox p{margin:0 0 12px;color:#555;font-size:13px}.fmbox label{display:block;font-size:12px;color:#555;margin:8px 0 4px}.fmbox input{width:100%;box-sizing:border-box;border:1px solid #d6dce8;border-radius:8px;padding:9px 10px;font-size:15px}.fmbox .ro{border:1px solid #e6eaf2;border-radius:8px;padding:8px 10px;background:#f6f8fc}.fmbox .msg{min-height:20px;font-size:12px;color:#b42318;margin-top:8px}.fmbox .msg.ok{color:#15803d}.fmbox .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}.fmbox button{border:1px solid #d6dce8;background:#fff;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer}.fmbox button.pri{background:#0B2A7A;border-color:#0B2A7A;color:#fff;font-weight:700}.fmbox button.red{color:#b42318}.fmbox .st{background:#f3f6fc;border-radius:10px;padding:10px 12px;margin:6px 0 4px;font-size:13px}';
+    document.head.appendChild(css);
+    const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'fmBtn';
+    const live = document.querySelector('.topbar .live'); if(live && live.parentNode) live.parentNode.insertBefore(btn, live.nextSibling);
+    const pop = document.createElement('div'); pop.className = 'fmpop hidden'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '빠른 모드'); document.body.appendChild(pop);
+    function paint(){
+      const m = FMx.mode;
+      btn.className = !cfg ? '' : (m === 'err' ? 'bad' : 'on');
+      btn.innerHTML = !cfg ? '🔒 빠른 모드 켜기' : m === 'err' ? '⚠ 빠른 모드 확인' : m === 'leader' ? '<i></i>빠른 모드 · 대표' : m === 'follower' ? '<i></i>빠른 모드 · 받는 중' : '<i></i>빠른 모드 · 연결 중';
+      btn.title = err || '';
+      if(!pop.classList.contains('hidden') && cfg) showOn();
+    }
+    function showOff(){
+      let confirmStep = false;
+      pop.innerHTML = '<div class="fmbox"><h3>🔒 빠른 모드</h3><p>한 기기만 다짐에서 받아오고, 나머지 기기는 그 결과를 받아서 바로 보여줘요. 회원 정보는 지점 비밀번호로 잠가서 저장돼요.</p>' +
+        '<label>지점</label><div class="ro">지금 로그인한 다짐 지점 (자동)</div>' +
+        '<label for="fmPw">지점 비밀번호</label><input id="fmPw" type="password" autocomplete="off" placeholder="운영진끼리 정한 비밀번호">' +
+        '<div id="fmPw2Wrap" style="display:none"><label for="fmPw2">한 번 더 입력</label><input id="fmPw2" type="password" autocomplete="off"></div>' +
+        '<div class="msg" id="fmMsg"></div><div class="row"><button type="button" data-x>닫기</button><button type="button" class="pri" id="fmGo">켜기</button></div></div>';
+      pop.classList.remove('hidden'); setTimeout(()=>{ const i = $('fmPw'); if(i) i.focus(); }, 30);
+      const msg = (t, ok)=>{ const m = $('fmMsg'); m.className = 'msg' + (ok ? ' ok' : ''); m.textContent = t; };
+      const go = async ()=>{
+        const pw = $('fmPw').value; if(pw.length < 6){ msg('6자 이상으로 넣어주세요'); return; }
+        if(confirmStep && $('fmPw2').value !== pw){ msg('두 번 입력한 비밀번호가 달라요'); return; }
+        const b = $('fmGo'); b.disabled = true; msg('확인 중…', true);
+        try{
+          const d = await derive(pw);
+          let r = await idp('signInWithPassword', { email: EMAIL, password: d.p, returnSecureToken: true });
+          if(!r.ok && !confirmStep){ confirmStep = true; $('fmPw2Wrap').style.display = ''; $('fmPw2').focus(); msg('이 지점에 아직 비밀번호가 없거나, 비밀번호가 달라요. 처음 정하는 거라면 한 번 더 입력해주세요.'); b.disabled = false; return; }
+          if(!r.ok){
+            r = await idp('signUp', { email: EMAIL, password: d.p, returnSecureToken: true });
+            if(!r.ok){ msg(/EMAIL_EXISTS/.test(r.msg) ? '비밀번호가 달라요. 운영진이 정한 지점 비밀번호를 넣어주세요.' : /ADMIN_ONLY|OPERATION_NOT_ALLOWED/.test(r.msg) ? '서버에서 새 계정 만들기가 막혀 있어요. 대표님 확인이 필요해요.' : '연결하지 못했어요 (' + r.msg + ')'); b.disabled = false; return; }
+          }
+          useTok(r.j);
+          cfg = { gym, k: d.k, p: d.p, at: Date.now() }; aesKey = null; try{ localStorage.setItem(LSK, JSON.stringify(cfg)); }catch(e){}
+          metaUT = null; metaSeenAt = Date.now(); have = {}; sent = {};
+          FMx.mode = 'pending'; start(); showOn();
+        }catch(e){ msg('연결하지 못했어요. 잠시 뒤 다시 해주세요.'); b.disabled = false; }
+      };
+      $('fmGo').addEventListener('click', go);
+      pop.querySelectorAll('input').forEach((i)=> i.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') go(); }));
+    }
+    function showOn(){
+      const m = FMx.mode;
+      const st = m === 'leader' ? '이 기기가 <b>대표</b>예요. 다짐에서 받아 다른 기기에 나눠주고 있어요.' : m === 'follower' ? '대표 기기에서 받아오는 중이에요. 다짐에 묻지 않아서 빨라요.<br><small>대표 기기 마지막 소식 ' + (metaAt ? hhmm(metaAt) : '-') + '</small>' : m === 'err' ? '⚠ ' + esc(err || '확인이 필요해요') + '<br><small>그동안은 예전 방식으로 다짐에서 직접 불러와요.</small>' : '연결하는 중…';
+      pop.innerHTML = '<div class="fmbox"><h3>🔒 빠른 모드 켜짐</h3><div class="st">' + st + '</div><p>대표 기기는 켜져 있는 기기 중에서 자동으로 정해지고, 꺼지면 1분 안에 다른 기기가 이어받아요.</p>' +
+        '<div class="row"><button type="button" class="red" id="fmOff">이 기기에서 끄기</button>' + (m !== 'leader' ? '<button type="button" id="fmLead">이 기기를 대표로</button>' : '') + '<button type="button" class="pri" data-x>닫기</button></div></div>';
+      pop.classList.remove('hidden');
+      $('fmOff').addEventListener('click', ()=>{ try{ localStorage.removeItem(LSK); }catch(e){} cfg = null; aesKey = null; idTok = null; clearInterval(timer); const was = FMx.mode; FMx.mode = 'off'; if(was !== 'leader'){ loading = false; load(); loadSummary(); } pop.classList.add('hidden'); paint(); });
+      const L = $('fmLead'); if(L) L.addEventListener('click', async ()=>{ L.disabled = true; try{ const m2 = await fs('GET', P); metaUT = m2 ? m2.updateTime : null; await claim(true); }catch(e){} paint(); });
+    }
+    btn.addEventListener('click', ()=>{ if(cfg) showOn(); else showOff(); });
+    pop.addEventListener('click', (e)=>{ if(e.target === pop || e.target.closest('[data-x]')) pop.classList.add('hidden'); });
+    paint(); start();
+  })();
+
   function tick(){
-    if(document.hidden) return;   // 안 보이는 탭(뒤에 깔린 탭)은 다짐에 묻지 않음
+    if(document.hidden && FMx.mode !== 'leader') return;   // 안 보이는 탭(뒤에 깔린 탭)은 다짐에 묻지 않음 (빠른 모드 대표 기기는 계속)
     const t = todayKst();
     if(t !== lastToday){ const wasToday = viewDate === lastToday; lastToday = t; if(wasToday){ goDate(t); return; } }
     if(viewDate === t || authed === false) load();
