@@ -734,7 +734,8 @@
       if(now < RL.coolUntil){ if(!bg && i >= 6) throw new RateLimitError('cool'); await sleep(Math.min(5e3, RL.coolUntil - now + 50)); continue; }
       const used = rlUsed();
       const server = RL.remain != null && now - RL.remainAt < RL_WIN ? RL.remain : 300;
-      const okLocal = used + units <= (bg ? 40 : 100);
+      const cap = bg ? (FMx && FMx.mode === 'leader' ? 120 : 40) : 100;   // 빠른 모드 대표 기기는 혼자 다짐을 쓰니 조금 더 써도 됨
+      const okLocal = used === 0 || used + units <= cap;   // 한 번에 큰 묶음도 비어 있을 때는 보낼 수 있게
       const okServer = server - units >= (bg ? RL_BG_RESERVE : 40);
       if(okLocal && okServer) return;
       await sleep(bg ? 5e3 : 1500);
@@ -2047,8 +2048,8 @@
       if(withReg && okR && c.r) m.reg = c.r;
       if(!okT || !okR) need.push(m);
     });
-    for(let i = 0; i < need.length; i += 60){
-      const part = need.slice(i, i + 60);
+    for(let i = 0; i < need.length; i += 30){
+      const part = need.slice(i, i + 30);
       const q = 'query RunFitStaffBatch { ' + part.map((m, x)=> 'a' + x + ': managerMembers { by(id: "' + String(m.id).replace(/[^\w-]/g, '') + '") { totalAttendCount profilePhoto }' +
         (withReg ? ' purchasedProducts(memberId: "' + String(m.id).replace(/[^\w-]/g, '') + '") { __typename ... on Membership { category sale { hasRefund } } }' : '') + ' }').join(' ') + ' }';
       const r = await gql(q, {});
