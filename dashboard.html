@@ -929,8 +929,8 @@
     if(holdAt && Date.now() - holdAt < 6 * 3600e3) return;
     if(!holdAt){ try{ const sv = JSON.parse(localStorage.getItem('rf_holds_v1') || 'null'); if(sv && Date.now() - sv.at < 6 * 3600e3){ holdMap.clear(); Object.keys(sv.m).forEach((k)=> holdMap.set(k, sv.m[k])); holdAt = sv.at; return; } }catch(e){} }
     const now = Date.now(), today = todayKst(), next = new Map();
-    for(let i = 0; i < ids.length; i += 50){
-      const part = ids.slice(i, i + 50);
+    for(let i = 0; i < ids.length; i += 25){
+      const part = ids.slice(i, i + 25);
       const q = 'query RunFitStaffHolds { ' + part.map((id, x)=> 'a' + x + ': managerMembers { purchasedProducts(memberId: "' + String(id).replace(/[^\w-]/g, '') + '") { ... on Membership { category sale { hasRefund } holdingHistories { startDate endDate } } } }').join(' ') + ' }';
       const r = await gql(q, {});
       part.forEach((id, x)=>{
