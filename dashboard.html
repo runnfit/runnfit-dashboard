@@ -737,7 +737,7 @@
   // 화면에 바로 필요한 한두 건(출석 카드)은 먼저, 여러 명을 한 번에 묻는 배경 작업은 남은 한도가 넉넉할 때만 보낸다.
   class RateLimitError extends Error {}
   const RL = { log: [], remain: null, remainAt: 0, coolUntil: 0 };
-  const RL_WIN = 60e3, RL_LOCAL_MAX = 150, RL_BG_RESERVE = 60;   // 다짐 출석 화면 자체(출석 감지·웰컴 화면)가 쓸 몫을 항상 남겨둔다
+  const RL_WIN = 60e3, RL_LOCAL_MAX = 150, RL_BG_RESERVE = 120;   // 다짐 출석 화면 자체(출석 감지·웰컴 화면)가 쓸 몫을 항상 남겨둔다
   const rlUnits = (q)=> Math.max(1, (String(q).match(/\b(by|attendances|purchasedProducts|notesPaged|list|createNote|touchScreenHistories|dashboard)\s*\(/g) || []).length);
   const rlUsed = ()=>{ const t = Date.now() - RL_WIN; RL.log = RL.log.filter((x)=> x.t > t); return RL.log.reduce((a, x)=> a + x.u, 0); };
   const sleep = (ms)=> new Promise((r)=> setTimeout(r, ms));
@@ -750,9 +750,9 @@
       if(now < RL.coolUntil){ if(!bg && i >= 6) throw new RateLimitError('cool'); await sleep(Math.min(5e3, RL.coolUntil - now + 50)); continue; }
       const used = rlUsed();
       const server = RL.remain != null && now - RL.remainAt < RL_WIN ? RL.remain : 300;
-      const cap = bg ? (FMx && FMx.mode === 'leader' ? 120 : 40) : 100;   // 빠른 모드 대표 기기는 혼자 다짐을 쓰니 조금 더 써도 됨
+      const cap = bg ? (FMx && FMx.mode === 'leader' ? 50 : 25) : 70;   // 다짐 화면(직원이 직접 쓰는 것)이 막히지 않게 대시보드는 적게   // 빠른 모드 대표 기기는 혼자 다짐을 쓰니 조금 더 써도 됨
       const okLocal = used === 0 || used + units <= cap;   // 한 번에 큰 묶음도 비어 있을 때는 보낼 수 있게
-      const okServer = server - units >= (bg ? RL_BG_RESERVE : 40);
+      const okServer = server - units >= (bg ? RL_BG_RESERVE : 70);
       if(okLocal && okServer) return;
       await sleep(bg ? 5e3 : 1500);
       if(!okServer && Date.now() - RL.remainAt > RL_WIN) RL.remain = null;   // 1분 지나면 서버 한도도 다시 참
@@ -927,8 +927,8 @@
   const holdMap = new Map();   // memberId → 홀딩 끝나는 날 'YYYY-MM-DD'
   let holdAt = 0;
   async function loadHolds(ids){
-    if(holdAt && Date.now() - holdAt < 6 * 3600e3) return;
-    if(!holdAt){ try{ const sv = JSON.parse(localStorage.getItem('rf_holds_v1') || 'null'); if(sv && Date.now() - sv.at < 6 * 3600e3){ holdMap.clear(); Object.keys(sv.m).forEach((k)=> holdMap.set(k, sv.m[k])); holdAt = sv.at; return; } }catch(e){} }
+    if(holdAt && Date.now() - holdAt < 12 * 3600e3) return;
+    if(!holdAt){ try{ const sv = JSON.parse(localStorage.getItem('rf_holds_v1') || 'null'); if(sv && Date.now() - sv.at < 12 * 3600e3){ holdMap.clear(); Object.keys(sv.m).forEach((k)=> holdMap.set(k, sv.m[k])); holdAt = sv.at; return; } }catch(e){} }
     const now = Date.now(), today = todayKst(), next = new Map();
     for(let i = 0; i < ids.length; i += 25){
       const part = ids.slice(i, i + 25);
@@ -2050,7 +2050,8 @@
   // ---------- 회원별 누적 출석·재등록 횟수 저장해 두기 (다짐 요청 한도 아끼기) ----------
   // 누적 출석은 출석해야만 바뀌므로 6시간, 재등록 횟수는 하루 동안 이 컴퓨터에 저장해 두고 다시 묻지 않는다.
   // 오늘 출석한 회원은 출석 카드가 읽은 최신 누적으로 바로 고친다.
-  const MC_KEY = 'rf_mcache_v1', MC_T = 6 * 3600e3, MC_R = 24 * 3600e3;
+  const MC_KEY = 'rf_mcache_v1', MC_T = 30 * 3600e3,   // 오늘 온 회원은 출석 카드에서 바로 고쳐지니 길게 둬도 됨
+    MC_R = 24 * 3600e3;
   let MC = {}; try{ MC = JSON.parse(localStorage.getItem(MC_KEY) || '{}') || {}; }catch(e){ MC = {}; }
   let mcSaveT = null;
   const mcSave = ()=>{ if(mcSaveT) return; mcSaveT = setTimeout(()=>{ mcSaveT = null; try{ localStorage.setItem(MC_KEY, JSON.stringify(MC)); }catch(e){} }, 2000); };
@@ -2418,7 +2419,9 @@
   function hbMerge(o){ let ch = false; Object.keys(o || {}).forEach((d)=>{ const a = HB[d], b = o[d]; if(!b) return; if(!a || (a.e && !b.e) || (!!a.e === !!b.e && JSON.stringify(a) !== JSON.stringify(b))){ HB[d] = b; ch = true; } }); if(ch){ hbSave(); if(nbMode === 'habit') drawHabit(); } }
   let hbFillDay = '';
   async function hbBackfill(all, today){
-    if(hbFillDay === today || FMx.follow()) return; hbFillDay = today;
+    if(hbFillDay === today || FMx.follow()) return;
+    { const hr = new Date(Date.now() + 9 * 3600e3).getUTCHours(); if(hr >= 7 && hr < 22) return; }   // 거슬러 채우기는 한가한 밤(22시~7시)에만
+    hbFillDay = today;
     const need = []; for(let i = 1; i < 30; i++){ const d = addDays(today, -i); if(!HB[d]) need.push(d); }
     if(!need.length) return;
     try{
