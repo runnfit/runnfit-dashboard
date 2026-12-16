@@ -3272,15 +3272,53 @@
       const n = e.data && e.data.rfAdminOpen;
       if(typeof n === 'number'){ badge.textContent = n; badge.style.display = n > 0 ? 'inline-block' : 'none'; }
     });
-    function toast(text){
-      const t = document.createElement('button'); t.type = 'button';
-      t.style.cssText = 'position:fixed;top:66px;right:20px;z-index:50;display:flex;align-items:center;gap:10px;max-width:380px;background:#fff;color:#111827;border:0;border-radius:12px;padding:12px 16px;box-shadow:0 10px 30px rgba(9,54,146,.25),inset 4px 0 0 #093692;font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer;transition:opacity .3s';
-      t.innerHTML = '<span style="width:30px;height:30px;border-radius:50%;background:#093692;color:#fff;display:flex;align-items:center;justify-content:center;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span><span><span style="display:block;font-size:11.5px;color:#6B7280;font-weight:700">회원앱 새 알림</span>' + String(text).replace(/[&<>]/g, (c)=> ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</span>';
-      t.onclick = ()=>{ show(true); t.remove(); };
-      document.body.appendChild(t);
-      const all = document.querySelectorAll('[data-rftoast]'); t.setAttribute('data-rftoast', '1'); t.style.top = (66 + all.length * 70) + 'px';
-      setTimeout(()=>{ t.style.opacity = '0'; setTimeout(()=> t.remove(), 400); }, 9000);
+    // ---------- 회원앱 알림: 상단 종 버튼에 모으고, 화면에는 안 읽은 알림 하나만 잠깐 ----------
+    const NK = 'rf_appnoti_v1';
+    let notis = []; try{ notis = JSON.parse(localStorage.getItem(NK) || '[]') || []; }catch(e){ notis = []; }
+    const saveN = ()=>{ notis = notis.slice(0, 60); try{ localStorage.setItem(NK, JSON.stringify(notis)); }catch(e){} };
+    const escN = (x)=> String(x).replace(/[&<>"]/g, (c)=> ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const nst = document.createElement('style');
+    nst.textContent = '#rfBell{position:relative;border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:999px;width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin-left:10px;flex:none}#rfBell b{position:absolute;top:-4px;right:-6px;background:#E24B4A;color:#fff;font-size:11px;border-radius:999px;padding:1px 6px;line-height:16px}#rfBell b.z{display:none}' +
+      '#rfNPop{position:fixed;top:64px;right:16px;z-index:60;width:390px;max-width:94vw;max-height:70vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(10,20,60,.22);color:#111827}#rfNPop.hidden{display:none}#rfNPop .h{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid #eef1f6;position:sticky;top:0;background:#fff}#rfNPop .h b{font-size:15px}#rfNPop .h button{margin-left:auto;border:0;background:none;color:#093692;font-weight:700;font-size:12.5px;cursor:pointer}#rfNPop .it{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f2f4f8;background:#fff;padding:10px 16px;cursor:pointer;font-size:13.5px;color:#111827}#rfNPop .it.new{background:#f3f7ff}#rfNPop .it small{display:block;color:#8a93a6;font-size:11.5px;margin-top:2px}#rfNPop .em{padding:24px;text-align:center;color:#8a93a6;font-size:13px}#rfNPop .ft{display:block;width:100%;border:0;background:#fff;padding:11px;color:#093692;font-weight:700;font-size:12.5px;cursor:pointer}' +
+      '#rfNToast{position:fixed;top:66px;right:20px;z-index:55;display:flex;align-items:center;gap:10px;max-width:400px;background:#fff;color:#111827;border:0;border-left:4px solid #093692;border-radius:10px;padding:11px 14px;box-shadow:0 8px 28px rgba(10,20,60,.18);font-size:13.5px;text-align:left;cursor:pointer;transition:opacity .4s}#rfNToast small{color:#6B7280;font-weight:700;font-size:11.5px;display:block}';
+    document.head.appendChild(nst);
+    const bell = document.createElement('button'); bell.type = 'button'; bell.id = 'rfBell'; bell.title = '회원앱 알림'; bell.setAttribute('aria-label', '회원앱 알림');
+    bell.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><b class="z">0</b>';
+    const liveEl = document.querySelector('.topbar .live'); if(liveEl && liveEl.parentNode) liveEl.parentNode.insertBefore(bell, liveEl.nextSibling);
+    const npop = document.createElement('div'); npop.id = 'rfNPop'; npop.className = 'hidden'; npop.setAttribute('role', 'dialog'); npop.setAttribute('aria-label', '회원앱 알림'); document.body.appendChild(npop);
+    const unread = ()=> notis.filter((n)=> !n.r).length;
+    const when = (t)=>{ const d = new Date(t), now = new Date(); const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      return d.toDateString() === now.toDateString() ? hm : (d.getMonth() + 1) + '.' + d.getDate() + ' ' + hm; };
+    function paintBell(){ const n = unread(), b = bell.querySelector('b'); b.textContent = n > 99 ? '99+' : n; b.className = n ? '' : 'z'; }
+    function paintPop(){
+      npop.innerHTML = '<div class="h"><b>회원앱 알림</b><button type="button" data-all>모두 읽음</button></div>' +
+        (notis.length ? notis.slice(0, 40).map((n, i)=> '<button type="button" class="it' + (n.r ? '' : ' new') + '" data-i="' + i + '">' + escN(n.x) + '<small>' + when(n.t) + '</small></button>').join('') : '<div class="em">새 알림이 없어요</div>') +
+        '<button type="button" class="ft" data-open>회원앱 관리에서 전체 보기 →</button>';
     }
+    function hideToast(){ const o = document.getElementById('rfNToast'); if(o){ o.style.opacity = '0'; setTimeout(()=> o.remove(), 400); } }
+    function toast(text){
+      const t0 = Date.now();
+      if(notis.some((n)=> n.x === text && t0 - n.t < 24 * 3600e3)) return;   // 같은 알림이 다시 오면 무시
+      notis.unshift({ x: String(text), t: t0, r: 0 }); saveN(); paintBell();
+      if(!npop.classList.contains('hidden')){ paintPop(); return; }
+      // 화면에는 안 읽은 알림 하나만: 가장 최근 것 + 나머지 개수
+      let t = document.getElementById('rfNToast');
+      if(!t){ t = document.createElement('button'); t.type = 'button'; t.id = 'rfNToast'; t.onclick = ()=>{ hideToast(); openPop(); }; document.body.appendChild(t); }
+      const more = unread() - 1;
+      t.style.opacity = '1';
+      t.innerHTML = '<span style="width:28px;height:28px;border-radius:50%;background:#093692;color:#fff;display:flex;align-items:center;justify-content:center;flex:none">' + bell.querySelector('svg').outerHTML.replace('currentColor', '#fff') + '</span><span><small>회원앱 새 알림' + (more > 0 ? ' · 외 ' + more + '개' : '') + '</small>' + escN(text) + '</span>';
+      clearTimeout(toast._h); toast._h = setTimeout(hideToast, 5000);
+    }
+    function openPop(){ paintPop(); npop.classList.remove('hidden'); }
+    bell.addEventListener('click', (e)=>{ e.stopPropagation(); hideToast(); if(npop.classList.contains('hidden')) openPop(); else npop.classList.add('hidden'); });
+    npop.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      if(e.target.closest('[data-all]')){ notis.forEach((n)=>{ n.r = 1; }); saveN(); paintBell(); paintPop(); return; }
+      if(e.target.closest('[data-open]')){ npop.classList.add('hidden'); show(true); return; }
+      const it = e.target.closest('.it'); if(it){ const n = notis[+it.getAttribute('data-i')]; if(n){ n.r = 1; saveN(); paintBell(); } npop.classList.add('hidden'); show(true); }
+    });
+    document.addEventListener('mousedown', (e)=>{ if(!npop.classList.contains('hidden') && !npop.contains(e.target) && e.target !== bell && !bell.contains(e.target)) npop.classList.add('hidden'); });
+    paintBell();
     // 미리 뒤에서 켜 두면, 출석 화면을 보고 있어도 새 요청이 탭 배지로 보인다
     setTimeout(ensure, 4000);
   })();
