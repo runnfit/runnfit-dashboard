@@ -675,6 +675,7 @@
     </section>
   </main>
 
+  <script>window.addEventListener('error',function(e){try{var b=document.getElementById('rfErrBar');if(!b){b=document.createElement('div');b.id='rfErrBar';b.style.cssText='position:fixed;left:12px;bottom:12px;z-index:99999;background:#b42318;color:#fff;font:600 13px system-ui;padding:8px 12px;border-radius:10px;max-width:70vw;cursor:pointer';b.title='누르면 닫혀요';b.onclick=function(){b.remove()};(document.body||document.documentElement).appendChild(b);}b.textContent='화면 오류 · 이 화면을 찍어 보내주세요 · '+(e.message||'')+' (줄 '+(e.lineno||'?')+')';}catch(x){}});</script>
   <script>window.chrome={cookies:{get:async()=>{try{const m=parent.document.cookie.match(/(?:^|; )authToken=([^;]*)/);return m?{value:m[1]}:null}catch(e){return null}}},runtime:{}};window.RUNFIT_CONFIG={SITE_BASE:'https://runnfit.github.io/runnfit-dashboard/',STAFF_GOAL_URL:'https://runnfit.github.io/runnfit-dashboard/config.json',BELTS:[{from:1,name:'흰 띠',bg:'#F4F7FB',text:'dark'},{from:10,name:'노란 띠',bg:'#FFD54A',text:'dark'},{from:30,name:'파란 띠',bg:'#093692',text:'light'},{from:50,name:'빨간 띠',bg:'#B91C32',text:'light'},{from:100,name:'검은 띠',bg:'#111827',text:'light'}]};</script>
   <script>// ============================================================
 // RUN&FIT 정릉점 · 직원용 출석 대시보드
@@ -2501,7 +2502,7 @@
   }
   (function(){ const seg = document.querySelector('.nbseg'); if(!seg) return;
     seg.addEventListener('click', (e)=>{ const b = e.target.closest('button[data-v]'); if(b) setNbMode(b.getAttribute('data-v')); });
-    if(nbMode !== 'new') setNbMode(nbMode);
+    if(nbMode !== 'new') try{ setNbMode(nbMode); }catch(e){ nbMode = 'new'; try{ localStorage.setItem('rf_nbmode', 'new'); }catch(e2){} }
   })();
   // 기준 설명은 다른 카드 창처럼 왼쪽 판 바로 오른쪽에 띄운다 (왼쪽 판 안에 두면 잘림)
   (function(){ const hd = document.querySelector('.nbhead'), tip = document.querySelector('.nbtip'); if(!hd || !tip) return;
