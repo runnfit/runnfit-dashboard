@@ -191,6 +191,11 @@
   .topbar .where .bar{ opacity:.55; margin:0 4px; font-weight:400; }
   .topbar .motto{ margin-left:auto; font-size:17px; font-weight:800; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); padding:6px 16px; border-radius:999px; white-space:nowrap; }
   .topbar .motto + .live{ margin-left:14px; }
+  .topbar .doorbtn{ font:inherit; font-size:16px; font-weight:800; color:#fff; cursor:pointer; display:inline-flex !important; align-items:center; gap:4px; }
+  .topbar .doorbtn:hover{ background:rgba(255,255,255,.24); } .topbar .doorbtn:active{ transform:scale(.97); }
+  .topbar .doorbtn.ok{ background:#22c55e; border-color:#22c55e; } .topbar .doorbtn.bad{ background:#dc2626; border-color:#dc2626; }
+  .topbar .doorbtn .dM{ display:none; }
+  @media (max-width:1700px){ .topbar .doorbtn .dL{ display:none; } .topbar .doorbtn .dM{ display:inline; } .topbar .doorbtn{ font-size:14px; padding:5px 12px; } }
   .topbar .tabs{ display:flex; gap:4px; background:rgba(255,255,255,.1); border-radius:12px; padding:4px; }
   .topbar .tab{ font:inherit; font-size:14px; font-weight:800; color:rgba(255,255,255,.75); background:none; border:0; border-radius:9px; padding:6px 14px; cursor:pointer; white-space:nowrap; }
   .topbar .tab.on{ background:#fff; color:var(--navy); cursor:default; }
@@ -573,7 +578,7 @@
     <span class="where">런앤핏 정릉점 <span class="bar sub2">ㅣ</span> <span class="sub2">직원용 대시보드</span></span>
     <nav class="tabs" aria-label="화면 선택"><button class="tab on" id="rfAttTab" type="button" aria-current="page">출석</button><button class="tab kpiTab" data-view="kpi" type="button" title="새 창으로 열려요">마케팅 KPI <small>↗</small></button><button class="tab kpiTab" data-view="board" type="button" title="새 창으로 열려요">매출 <small>↗</small></button><button class="tab kpiTab" data-view="biz" type="button" title="새 창으로 열려요">경영 <small>↗</small></button><button class="tab kpiTab" data-view="wbs" type="button" title="새 창으로 열려요">WBS <small>↗</small></button><button class="tab" id="rfAdminTab" type="button">회원앱 관리 <span id="rfAdminBadge" style="display:none;background:#EF4444;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:2px"></span></button></nav>
     <div class="msearch"><span class="mi" aria-hidden="true">🔍</span><input id="mSearch" type="search" placeholder="회원 검색 · 이름 또는 전화번호 뒷자리" autocomplete="off" aria-label="회원 검색"><div class="msrlist hidden" id="mSearchList" role="listbox"></div></div>
-    <button id="rfClose" style="order:9;margin-left:14px;font:inherit;font-size:14px;font-weight:700;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:6px 12px;cursor:pointer">✕ 닫기</button><span class="motto">😊 회원님을 웃게 하자!</span>
+    <button id="rfClose" style="order:9;margin-left:14px;font:inherit;font-size:14px;font-weight:700;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:6px 12px;cursor:pointer">✕ 닫기</button><button type="button" class="motto doorbtn" id="doorBtn" title="다짐에 등록된 출입문(턴게이트)을 열어요">🚪 <span class="dL">출입문 열기</span><span class="dM">문 열기</span></button>
     <span class="live"><span class="dot" id="liveDot"></span><span id="liveText">연결 확인 중…</span><button type="button" id="liveRetry" class="hidden" title="다짐에서 다시 불러와요">↻ 다시 불러오기</button></span>
   </header>
 
@@ -3083,6 +3088,23 @@
 
   // 오늘 화면: 출석 감지 신호가 오면 바로, 그 외엔 20초마다 확인. 자정이 지나면 새 날짜로 넘어간다.
   let lastToday = todayKst();
+  // ================= 출입문 열기 (다짐 대시보드의 '출입문 열기'와 같은 기능: 턴게이트 열림) =================
+  (function doorOpen(){
+    const b = $('doorBtn'); if(!b) return;
+    let doors = null, busy = false;
+    const say = (cls, html, ms)=>{ b.classList.remove('ok', 'bad'); if(cls) b.classList.add(cls); b.innerHTML = html; if(ms) setTimeout(()=>{ b.classList.remove('ok', 'bad'); b.innerHTML = '🚪 <span class="dL">출입문 열기</span><span class="dM">문 열기</span>'; }, ms); };
+    b.addEventListener('click', async ()=>{
+      if(busy) return; busy = true; say('', '🚪 여는 중…');
+      try{
+        if(!doors){ const d = await gql('query RunFitDoors{ entranceDoors{ id name } }', {}, { now: true }); doors = ((d && d.entranceDoors) || []).map((x)=> x.id); }
+        if(!doors.length) throw new Error('등록된 출입문이 없어요');
+        await gql('mutation RunFitDoorOpen($ids: [String]){ openEntranceDoor(entranceDoorIds: $ids){ id } }', { ids: doors }, { now: true });
+        say('ok', '✓ 열었어요', 2500);
+      }catch(e){ say('bad', '⚠ 다시 눌러주세요', 3000); b.title = '출입문을 열지 못했어요: ' + ((e && e.message) || ''); }
+      busy = false;
+    });
+  })();
+
   // ================= 빠른 모드: 지점마다 한 기기만 다짐에서 받고, 나머지 기기는 암호로 잠근 결과를 받아서 바로 보여준다 =================
   // - 켜려면 이 기기에서 '빠른 모드'를 누르고 지점 비밀번호를 한 번 넣는다. 비밀번호 자체는 어디에도 저장하지 않는다.
   // - 서버(Firebase)에는 지점 비밀번호로 암호화한 덩어리만 올라간다. 비밀번호를 모르면 서버 관리자도 내용을 못 읽는다.
