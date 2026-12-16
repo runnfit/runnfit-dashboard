@@ -380,7 +380,7 @@
   .nbhead{ position:relative; outline:none; } .nbhead h2, .nbinfo{ cursor:help; }
   .left .nbcard h2{ font-size:16px; }
   .nbinfo{ font-size:12px; color:#9aa1b2; font-weight:700; margin-left:auto; }
-  .nbseg{ flex:1 1 100%; display:grid; grid-template-columns:1fr 1fr; gap:5px; background:#eef1f7; border-radius:13px; padding:4px; }
+  .nbseg{ flex:1 1 100%; display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; background:#eef1f7; border-radius:13px; padding:4px; }
   .nbseg button{ border:0; background:transparent; border-radius:10px; padding:9px 6px; font:inherit; font-size:16px; font-weight:900; color:#7a8295; cursor:pointer; line-height:1.2; }
   .nbseg button small{ display:block; font-size:11.5px; font-weight:700; margin-top:2px; }
   .nbseg button.on{ background:#18338c; color:#fff; box-shadow:0 2px 8px rgba(24,51,140,.25); }
@@ -405,6 +405,21 @@
   .nbtip .note{ margin:8px 0 0; font-size:11.5px; color:#7a8295; line-height:1.5; }
   .newbies{ flex:1; display:flex; flex-direction:column; min-height:0; margin-top:8px; }
   .newbies .mempty{ flex:1; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; }
+  .hbbar{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .hbtg{ display:inline-flex; border:1px solid #d6dce8; border-radius:999px; overflow:hidden; background:#fff; }
+  .hbtg button{ border:0; background:transparent; padding:5px 11px; font:inherit; font-size:12.5px; font-weight:800; color:#5b6478; cursor:pointer; display:inline-flex; align-items:center; gap:3px; }
+  .hbtg button.on{ background:#18338c; color:#fff; }
+  .hbdot{ display:inline-block; width:11px; height:11px; border-radius:50%; box-shadow:0 0 0 1.5px #fff; }
+  .hbtop{ display:flex; align-items:center; gap:8px; background:#f5faf6; border-radius:12px; padding:8px 8px 4px 12px; }
+  .hbbig{ display:flex; flex-direction:column; min-width:118px; line-height:1.25; }
+  .hbbig .l{ font-size:11.5px; font-weight:800; color:#2b7a45; } .hbbig .l small{ font-weight:700; opacity:.75; }
+  .hbbig b{ font-size:38px; font-weight:900; color:#1f6b3a; line-height:1.05; } .hbbig b small{ font-size:18px; }
+  .hbbig .d{ font-size:11.5px; font-weight:800; color:#6b7280; } .hbbig .d.up{ color:#15803d; } .hbbig .d.dn{ color:#c2410c; }
+  .hbbig .g{ font-size:11px; color:#18338c; font-weight:700; } .hbbig .n{ font-size:10.5px; color:#8a93a6; }
+  .hbchart{ flex:1; min-width:0; } .hbsvg{ width:100%; height:auto; display:block; }
+  .hbsub{ font-size:12px; font-weight:800; color:#4b5563; margin:10px 0 2px; }
+  .hblg{ display:flex; gap:10px; flex-wrap:wrap; font-size:12px; font-weight:800; } .hblg small{ font-weight:700; opacity:.8; }
+  .hbnote{ font-size:10.5px; color:#9aa1ad; margin-top:6px; }
   .nbsum{ display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:8px; }
   .nbs{ border-radius:10px; padding:7px 8px; display:flex; align-items:baseline; gap:6px; }
   button.nbs{ border:0; font:inherit; cursor:pointer; flex-direction:column; align-items:center !important; justify-content:center; gap:4px !important; padding:9px 6px; text-align:center; transition:transform .12s, box-shadow .12s; } button.nbs:hover{ transform:translateY(-1px); box-shadow:0 3px 10px rgba(15,23,60,.12); } .nbs b{ font-size:26px; font-weight:900; line-height:1; } .nbs span{ font-size:12.5px; font-weight:800; color:#4a5164; white-space:nowrap; } .nbs b small{ font-size:13px; font-weight:800; margin-left:2px; } .nbs span i{ font-style:normal; color:#c3c8d4; margin:0 6px; } .nbs span strong{ font-weight:900; } .nbs.risk span strong{ color:#b4232f; } .nbs.warn span strong{ color:#a16207; } .nbs.ok span strong{ color:#0a7d3c; }
@@ -581,7 +596,7 @@
         <div id="beltTiles" class="belttiles" role="group" aria-label="띠별 회원 수"><div class="mempty">불러오는 중…</div></div>
       </div>
       <div class="chartcard chartslot nbcard" id="chartSlot">
-        <div class="ch nbhead" tabindex="0"><div class="nbseg" role="tablist"><button type="button" role="tab" data-v="new" class="on" aria-selected="true">신규회원<small>등록 후 첫 30일</small></button><button type="button" role="tab" data-v="valid" aria-selected="false">유효회원<small>최근 30일 출석</small></button></div><span class="nbinfo">ⓘ 기준 보기</span>
+        <div class="ch nbhead" tabindex="0"><div class="nbseg" role="tablist"><button type="button" role="tab" data-v="new" class="on" aria-selected="true">신규회원<small>등록 후 첫 30일</small></button><button type="button" role="tab" data-v="valid" aria-selected="false">유효회원<small>최근 30일 출석</small></button><button type="button" role="tab" data-v="habit" aria-selected="false">습관 흐름<small>매일 신호등 기록</small></button></div><span class="nbinfo">ⓘ 기준 보기</span>
           <div class="nbtip" role="tooltip">
             <p class="t1">첫 30일에 <b>8번</b> 이상 오면<br>재등록이 <b>2.5배</b> 늘어요!</p>
             <div class="nbt-bars">
@@ -1468,7 +1483,7 @@
     if(day < today){
       dayAttMem.set(day, arr);
       try{ localStorage.setItem('rf_dayatt_' + day, JSON.stringify(arr));
-        const lim = addDays(today, -45); Object.keys(localStorage).forEach((k)=>{ if(k.indexOf('rf_dayatt_') === 0 && k.slice(10) < lim) localStorage.removeItem(k); }); }catch(e){}
+        const lim = addDays(today, -70); Object.keys(localStorage).forEach((k)=>{ if(k.indexOf('rf_dayatt_') === 0 && k.slice(10) < lim) localStorage.removeItem(k); }); }catch(e){}
     }
     return arr;
   }
@@ -2340,7 +2355,7 @@
   }
   // ================= 유효회원 최근 30일 (신규회원과 버튼으로 전환) =================
   const VR_WARN = 8, VR_OK = 12;   // 0~7 위험 · 8~11 주의 · 12회 이상 습관
-  let nbMode = 'new'; try{ if(localStorage.getItem('rf_nbmode') === 'valid') nbMode = 'valid'; }catch(e){}
+  let nbMode = 'new'; try{ const v = localStorage.getItem('rf_nbmode'); if(v === 'valid' || v === 'habit') nbMode = v; }catch(e){}
   let vrAt = 0, vrBusy = false, vrList = [];
   try{ const sv = JSON.parse(localStorage.getItem('rf_vr_v1') || 'null');
     if(sv && sv.day === todayKst() && Array.isArray(sv.list)){ vrList = sv.list; vrAt = sv.at; setTimeout(()=>{ try{ v30Status.clear(); vrList.forEach((m)=> v30Status.set(m.id, m.n30)); drawValid30(); render(); vrAt = 1; }catch(e){} }, 0); } }catch(e){}   // vrAt=1 → 다시 계산은 뒤에서
@@ -2363,6 +2378,7 @@
       v30Status.clear(); all.forEach((m)=> v30Status.set(m.id, m.n30));
       render();   // 출석 카드 불 반영
       drawValid30();
+      hbRecord(all, today); hbBackfill(all, today);   // 습관 흐름 기록
     }catch(e){ if(e instanceof AuthError) lockScreen(); else if(!vrAt && nbMode === 'valid') box.innerHTML = '<div class="mempty">' + NA + '</div>'; }
     finally{ vrBusy = false; }
   }
@@ -2388,15 +2404,104 @@
     }).join('') + '</div>';
     box.innerHTML = s;
   }
+  // ================= 습관 흐름: 유효회원 위험·주의·습관 비율을 매일 기록해서 30일 · 주 · 월로 본다 =================
+  // 기록: 유효회원 30일 계산이 끝날 때마다 그날 값을 덮어씀 (빠른 모드면 대표 기기가 기록해 나눠줌).
+  // 처음에는 지난 29일을 날짜별 출석 명단으로 거슬러 계산해 채움 (그때 유효회원 명단은 지금 명단으로 어림 → '추정').
+  const HB_KEY = 'rf_habit_v1';
+  let HB = {}; try{ HB = JSON.parse(localStorage.getItem(HB_KEY) || '{}') || {}; }catch(e){ HB = {}; }
+  let hbView = { m: 'g', p: 'd' }; try{ const v = JSON.parse(localStorage.getItem('rf_habit_view') || 'null'); if(v) hbView = Object.assign(hbView, v); }catch(e){}
+  const HB_GOAL = { g: CFG.HABIT_GOAL || 35, gy: CFG.HABIT_GOAL_GY || 55 };
+  function hbSave(){ const ks = Object.keys(HB).sort(); ks.slice(0, Math.max(0, ks.length - 800)).forEach((k)=> delete HB[k]); try{ localStorage.setItem(HB_KEY, JSON.stringify(HB)); }catch(e){} }
+  function hbCount(list){ const c = { v: list.length, g: 0, y: 0, r: 0, h: 0 }; list.forEach((m)=>{ if(m.st === 'ok') c.g++; else if(m.st === 'warn') c.y++; else if(m.st === 'risk') c.r++; else c.h++; }); return c; }
+  function hbRecord(list, day){ if(!list || !list.length || !day) return; HB[day] = hbCount(list); hbSave(); if(nbMode === 'habit') drawHabit(); }
+  function hbMerge(o){ let ch = false; Object.keys(o || {}).forEach((d)=>{ const a = HB[d], b = o[d]; if(!b) return; if(!a || (a.e && !b.e) || (!!a.e === !!b.e && JSON.stringify(a) !== JSON.stringify(b))){ HB[d] = b; ch = true; } }); if(ch){ hbSave(); if(nbMode === 'habit') drawHabit(); } }
+  let hbFillDay = '';
+  async function hbBackfill(all, today){
+    if(hbFillDay === today || FMx.follow()) return; hbFillDay = today;
+    const need = []; for(let i = 1; i < 30; i++){ const d = addDays(today, -i); if(!HB[d]) need.push(d); }
+    if(!need.length) return;
+    try{
+      const oldest = need[need.length - 1], sets = new Map();
+      for(let i = 0; i < 60; i++){ const d = addDays(today, -i); if(d < addDays(oldest, -29)) break; sets.set(d, new Set(await dayAttIds(d))); }
+      need.forEach((D)=>{
+        const cnt = new Map(); for(let i = 0; i < 30; i++){ const s = sets.get(addDays(D, -i)); if(s) s.forEach((id)=> cnt.set(id, (cnt.get(id) || 0) + 1)); }
+        const c = { v: all.length, g: 0, y: 0, r: 0, h: 0, e: 1 };
+        all.forEach((m)=>{ if(m.st === 'hold'){ c.h++; return; } const n = cnt.get(m.id) || 0; if(n >= VR_OK) c.g++; else if(n >= VR_WARN) c.y++; else c.r++; });
+        HB[D] = c;
+      });
+      hbSave(); if(nbMode === 'habit') drawHabit();
+    }catch(e){ hbFillDay = ''; }
+  }
+  // 30일 · 주(월요일 시작) · 월로 묶고 평균
+  function hbSeries(p){
+    const days = Object.keys(HB).sort(), today = todayKst();
+    const pct = (o, k)=> o.v ? (k === 'gy' ? (o.g + o.y) : o[k]) * 100 / o.v : null;
+    const one = (lab, arr, key)=>{ const f = (k)=> arr.reduce((s, o)=> s + pct(o, k), 0) / arr.length, n = (k)=> Math.round(arr.reduce((s, o)=> s + (k === 'gy' ? o.g + o.y : o[k]), 0) / arr.length);
+      return { lab, key, g: f('g'), y: f('y'), r: f('r'), gy: f('gy'), ng: n('g'), ngy: n('gy'), v: Math.round(arr.reduce((s, o)=> s + o.v, 0) / arr.length), e: arr.some((o)=> o.e) }; };
+    if(p === 'd') return days.filter((d)=> d > addDays(today, -30)).map((d)=> one(+d.slice(5, 7) + '.' + +d.slice(8), [HB[d]], d));
+    const grp = new Map();
+    days.forEach((d)=>{ let k;
+      if(p === 'w'){ const wd = (new Date(dayStart(d) + 12 * 3600e3).getUTCDay() + 6) % 7; k = addDays(d, -wd); } else k = d.slice(0, 7);
+      if(!grp.has(k)) grp.set(k, []); grp.get(k).push(HB[d]); });
+    return [...grp.keys()].sort().slice(p === 'w' ? -12 : -12).map((k)=> one(p === 'w' ? +k.slice(5, 7) + '.' + +k.slice(8) + '주' : +k.slice(5, 7) + '월', grp.get(k), k));
+  }
+  function hbLine(series, keys, W, H, lo, hi, goal){
+    const L = 30, R = 30, T = 8, B = 18, iw = W - L - R, ih = H - T - B, n = series.length;
+    const x = (i)=> n < 2 ? L + iw / 2 : L + iw * i / (n - 1), y = (v)=> T + ih - ih * (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="hbsvg" role="img" aria-label="날짜별 비율 그래프">';
+    [lo, (lo + hi) / 2, hi].forEach((k)=>{ s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(k) + '" y2="' + y(k) + '" stroke="#eef1f6"/><text x="' + (L - 4) + '" y="' + (y(k) + 3.5) + '" font-size="9.5" fill="#9aa1ad" text-anchor="end">' + Math.round(k) + '%</text>'; });
+    if(goal != null) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(goal) + '" y2="' + y(goal) + '" stroke="#18338c" stroke-width="1.4" stroke-dasharray="5 4"/><text x="' + (W - R + 3) + '" y="' + (y(goal) + 3.5) + '" font-size="9.5" fill="#18338c">목표</text>';
+    const step = Math.max(1, Math.ceil(n / 6));
+    series.forEach((o, i)=>{ if(i % step === 0 || i === n - 1) s += '<text x="' + x(i) + '" y="' + (H - 4) + '" font-size="9.5" fill="#6b7280" text-anchor="middle">' + o.lab + '</text>'; });
+    keys.forEach((k)=>{ const c = HB_COL[k];
+      s += '<polyline points="' + series.map((o, i)=> x(i) + ',' + y(o[k])).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2.4" stroke-linejoin="round"/>';
+      series.forEach((o, i)=>{ s += '<circle cx="' + x(i) + '" cy="' + y(o[k]) + '" r="' + (i === n - 1 ? 3.6 : 2.2) + '" fill="' + c + '"><title>' + o.lab + ' · ' + HB_LBL[k] + ' ' + Math.round(o[k]) + '%' + (o.e ? ' (추정)' : '') + '</title></circle>'; });
+      if(keys.length > 1){ const l = series[n - 1]; s += '<text x="' + (x(n - 1) + 6) + '" y="' + (y(l[k]) + 3.5) + '" font-size="10.5" font-weight="800" fill="' + c + '">' + Math.round(l[k]) + '%</text>'; }
+    });
+    return s + '</svg>';
+  }
+  const HB_COL = { g: '#2F9E55', y: '#E0A800', r: '#E0564A', gy: '#2F9E55' };
+  const HB_LBL = { g: '습관', y: '주의', r: '위험', gy: '습관+주의' };
+  function drawHabit(){
+    const box = $('newbies'); if(!box || nbMode !== 'habit') return;
+    const p = hbView.p, m = hbView.m, ser = hbSeries(p);
+    const seg = (name, opts, cur)=> '<span class="hbtg" data-k="' + name + '">' + opts.map((o)=> '<button type="button" data-v="' + o[0] + '" class="' + (o[0] === cur ? 'on' : '') + '" title="' + o[2] + '">' + o[1] + '</button>').join('') + '</span>';
+    const dot = (c)=> '<i class="hbdot" style="background:' + c + '"></i>';
+    let s = '<div class="hbbar">' + seg('m', [['g', dot('#2F9E55'), '습관만'], ['gy', dot('#2F9E55') + dot('#E0A800'), '습관+주의']], m) + seg('p', [['d', '30일', '최근 30일 (하루씩)'], ['w', '주', '주별 평균'], ['m', '월', '월별 평균']], p) + '</div>';
+    if(!ser.length){ box.innerHTML = s + '<div class="mempty">기록이 쌓이는 중이에요<br><small>유효회원 30일 계산이 끝나면 오늘부터 기록돼요</small></div>'; return; }
+    const last = ser[ser.length - 1], prev = ser.length > 1 ? ser[ser.length - 2] : null, goal = HB_GOAL[m];
+    const cur = last[m], df = prev ? cur - prev[m] : null, pl = p === 'd' ? '어제' : p === 'w' ? '지난주' : '지난달', nowL = p === 'd' ? '오늘' : p === 'w' ? '이번 주' : '이번 달';
+    const dTxt = df == null ? '' : (Math.abs(df) < 0.05 ? '– ' : df > 0 ? '▲ ' : '▼ ') + Math.abs(df).toFixed(1) + '%p ' + pl;
+    const gap = goal - cur;
+    s += '<div class="hbtop"><div class="hbbig"><span class="l">' + nowL + ' ' + HB_LBL[m] + ' 비율' + (p !== 'd' ? ' <small>평균</small>' : '') + '</span>' +
+      '<b>' + Math.round(cur) + '<small>%</small></b>' +
+      '<span class="d ' + (df == null ? '' : df >= 0 ? 'up' : 'dn') + '">' + dTxt + '</span>' +
+      '<span class="g">' + (gap > 0 ? '목표 ' + goal + '%까지 ' + gap.toFixed(1) + '%p' : '목표 ' + goal + '% 달성 🎉') + '</span>' +
+      '<span class="n">유효 ' + last.v + '명 중 ' + (m === 'gy' ? last.ngy : last.ng) + '명</span></div>' +
+      '<div class="hbchart">' + hbLine(ser, [m], 300, 120, Math.max(0, Math.floor((Math.min(goal, ...ser.map((o)=> o[m])) - 6) / 5) * 5), Math.min(100, Math.ceil((Math.max(goal, ...ser.map((o)=> o[m])) + 4) / 5) * 5), goal) + '</div></div>';
+    s += '<div class="hbsub">신호등별 흐름</div><div class="hbchart">' + hbLine(ser, ['g', 'y', 'r'], 330, 130, 0, Math.min(100, Math.ceil((Math.max(...ser.map((o)=> Math.max(o.g, o.y, o.r))) + 5) / 10) * 10), null) + '</div>';
+    const ch = (k)=> prev ? (last[k] - prev[k] >= 0 ? '▲' : '▼') + Math.abs(last[k] - prev[k]).toFixed(1) : '';
+    s += '<div class="hblg"><span style="color:#2F9E55">● 습관 ' + Math.round(last.g) + '% <small>' + ch('g') + '</small></span><span style="color:#b8860b">● 주의 ' + Math.round(last.y) + '% <small>' + ch('y') + '</small></span><span style="color:#E0564A">● 위험 ' + Math.round(last.r) + '% <small>' + ch('r') + '</small></span></div>';
+    if(ser.some((o)=> o.e)) s += '<div class="hbnote">흐린 기간 일부는 출석 기록으로 거슬러 계산한 추정값이에요 (그때 유효회원 명단은 지금 명단 기준)</div>';
+    box.innerHTML = s;
+  }
+  document.addEventListener('click', (e)=>{
+    const b = e.target.closest('.hbtg button'); if(!b) return;
+    const k = b.parentNode.getAttribute('data-k'); hbView[k] = b.getAttribute('data-v');
+    try{ localStorage.setItem('rf_habit_view', JSON.stringify(hbView)); }catch(e2){}
+    drawHabit();
+  });
+
   function setNbMode(v){
     nbMode = v; try{ localStorage.setItem('rf_nbmode', v); }catch(e){}
     document.querySelectorAll('.nbseg button').forEach((b)=>{ const on = b.getAttribute('data-v') === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     if(v === 'valid'){ if(vrAt) drawValid30(); loadValid30(todayKst()); }
+    else if(v === 'habit'){ drawHabit(); loadValid30(todayKst()); }
     else { if(nbAt) drawNewbies(nbList); else $('newbies').innerHTML = '<div class="mempty">불러오는 중…</div>'; }
   }
   (function(){ const seg = document.querySelector('.nbseg'); if(!seg) return;
     seg.addEventListener('click', (e)=>{ const b = e.target.closest('button[data-v]'); if(b) setNbMode(b.getAttribute('data-v')); });
-    if(nbMode === 'valid') setNbMode('valid');
+    if(nbMode !== 'new') setNbMode(nbMode);
   })();
   // 기준 설명은 다른 카드 창처럼 왼쪽 판 바로 오른쪽에 띄운다 (왼쪽 판 안에 두면 잘림)
   (function(){ const hd = document.querySelector('.nbhead'), tip = document.querySelector('.nbtip'); if(!hd || !tip) return;
@@ -2986,7 +3091,7 @@
     let cfg = null; try{ cfg = JSON.parse(localStorage.getItem(LSK) || 'null'); if(cfg && cfg.gym !== gym) cfg = null; }catch(e){}
     let aesKey = null, idTok = null, idExp = 0, err = '';
     let metaUT = null, metaSeenAt = 0, metaAt = 0, have = {}, sent = {}, lastBeat = 0, timer = null;
-    const SECS = ['today', 'sum', 'belt', 'vr', 'nb'];
+    const SECS = ['today', 'sum', 'belt', 'vr', 'nb', 'habit'];
 
     // ---------- 암호 ----------
     const te = new TextEncoder(), td = new TextDecoder();
@@ -3055,6 +3160,7 @@
       if(name === 'belt') return beltAll ? { list: strip(beltAll), old: [...oldStatus] } : null;
       if(name === 'vr') return vrAt > 1 && vrList.length ? { day: today, list: strip(vrList), v30: [...v30Status], hold: [...holdMap] } : null;
       if(name === 'nb') return nbAt ? { day: today, list: strip(nbList), st: [...nbStatus] } : null;
+      if(name === 'habit') return Object.keys(HB).length ? { hb: HB } : null;
       return null;
     }
     async function publish(){
@@ -3096,7 +3202,7 @@
       } else if(name === 'nb'){
         nbList = o.list || []; nbAt = Date.now(); nbStatus.clear(); (o.st || []).forEach(([k, v])=> nbStatus.set(k, v));
         drawNewbies(nbList); render();
-      }
+      } else if(name === 'habit'){ hbMerge(o.hb); }
     }
     async function pull(v){
       for(const name of SECS){
