@@ -2950,6 +2950,7 @@
     const css = document.createElement('style');
     css.textContent = [
       '#rfAppBtn{order:8;margin-left:12px;font:inherit;font-size:13px;font-weight:700;display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:17px;cursor:pointer;white-space:nowrap;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff}',
+      '#rfAppBtn .rfaM{display:none} @media (max-width:1700px){ #rfAppBtn .rfaL{display:none} #rfAppBtn .rfaM{display:inline} }',
       '#rfAppBtn .d{width:9px;height:9px;border-radius:5px;background:#9CA3AF;flex:none}',
       '#rfAppBtn.on .d{background:#4ADE80} #rfAppBtn.bad .d{background:#F87171} #rfAppBtn.bad{border-color:#F87171}',
       '.rfa-bg{position:fixed;inset:0;background:rgba(17,24,39,.5);z-index:99999;display:flex;align-items:flex-start;justify-content:center;padding-top:8vh}',
@@ -2971,7 +2972,7 @@
     function paint(){
       btn.classList.toggle('on', !!auth && !st.err);
       btn.classList.toggle('bad', !!auth && !!st.err);
-      btn.innerHTML = '<span class="d"></span>' + (!auth ? '회원앱 연결하기' : st.err ? '회원앱 전송 확인 필요' : '회원앱 실시간 반영 중');
+      btn.innerHTML = '<span class="d"></span><span class="rfaL">' + (!auth ? '회원앱 연결하기' : st.err ? '회원앱 전송 확인 필요' : '회원앱 실시간 반영 중') + '</span><span class="rfaM">회원앱</span>';
       btn.title = !auth ? '회원앱 서버와 처음 한 번 연결해요' : st.err ? st.err : ('마지막 반영 ' + (st.ok ? hhmm(st.ok) : '-') + ' · 오늘 출석 ' + st.sentToday + '명');
     }
     let box = null;
@@ -3256,7 +3257,7 @@
 
     // ---------- 화면 ----------
     const css = document.createElement('style');
-    css.textContent = '#fmBtn{border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:13px;padding:7px 13px;cursor:pointer;white-space:nowrap;margin-left:10px}#fmBtn.on{background:#fff;color:#0B2A7A}#fmBtn.bad{background:#fde8e8;color:#b42318}#fmBtn i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:6px;vertical-align:1px}' +
+    css.textContent = '#fmBtn .fmM{display:none}@media (max-width:1700px){#fmBtn .fmL{display:none}#fmBtn .fmM{display:inline}.topbar .live #liveText{display:none}}@media (max-width:1250px){#fmBtn .fmM{display:none}#fmBtn{padding:7px 10px}}#fmBtn{border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:13px;padding:7px 13px;cursor:pointer;white-space:nowrap;margin-left:10px}#fmBtn.on{background:#fff;color:#0B2A7A}#fmBtn.bad{background:#fde8e8;color:#b42318}#fmBtn i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:6px;vertical-align:1px}' +
       '.fmpop{position:fixed;inset:0;background:rgba(10,20,50,.45);display:flex;align-items:center;justify-content:center;z-index:9999}.fmpop.hidden{display:none}.fmbox{background:#fff;border-radius:16px;padding:22px 24px;width:380px;max-width:92vw;color:#111;font-size:14px;line-height:1.6}.fmbox h3{margin:0 0 6px;font-size:18px}.fmbox p{margin:0 0 12px;color:#555;font-size:13px}.fmbox label{display:block;font-size:12px;color:#555;margin:8px 0 4px}.fmbox input{width:100%;box-sizing:border-box;border:1px solid #d6dce8;border-radius:8px;padding:9px 10px;font-size:15px}.fmbox .ro{border:1px solid #e6eaf2;border-radius:8px;padding:8px 10px;background:#f6f8fc}.fmbox .msg{min-height:20px;font-size:12px;color:#b42318;margin-top:8px}.fmbox .msg.ok{color:#15803d}.fmbox .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}.fmbox button{border:1px solid #d6dce8;background:#fff;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer}.fmbox button.pri{background:#0B2A7A;border-color:#0B2A7A;color:#fff;font-weight:700}.fmbox button.red{color:#b42318}.fmbox .st{background:#f3f6fc;border-radius:10px;padding:10px 12px;margin:6px 0 4px;font-size:13px}';
     document.head.appendChild(css);
     const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'fmBtn';
@@ -3265,7 +3266,9 @@
     function paint(){
       const m = FMx.mode;
       btn.className = !cfg ? '' : (m === 'err' ? 'bad' : 'on');
-      btn.innerHTML = !cfg ? '🔒 빠른 모드 켜기' : m === 'err' ? '⚠ 빠른 모드 확인' : m === 'leader' ? '<i></i>빠른 모드 · 대표' : m === 'follower' ? '<i></i>빠른 모드 · 받는 중' : '<i></i>빠른 모드 · 연결 중';
+      const lab = (long, mid)=> '<span class="fmL">' + long + '</span><span class="fmM">' + mid + '</span>';   // 화면이 좁으면 짧게
+      btn.innerHTML = !cfg ? '🔒' + lab(' 빠른 모드 켜기', ' 빠른 모드') : m === 'err' ? '⚠' + lab(' 빠른 모드 확인', ' 확인') : m === 'leader' ? '<i></i>' + lab('빠른 모드 · 대표', '대표') : m === 'follower' ? '<i></i>' + lab('빠른 모드 · 받는 중', '받는 중') : '<i></i>' + lab('빠른 모드 · 연결 중', '연결 중');
+      btn.setAttribute('aria-label', '빠른 모드');
       btn.title = err || '';
       if(!pop.classList.contains('hidden') && cfg) showOn();
     }
