@@ -302,17 +302,38 @@
   @media (max-width:1100px){ .yacmp{ grid-template-columns:1fr; } }
   /* 보고 브리핑 */
   .mkb{ padding:10px 16px; }
+  .mk .mk-rh{ grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); }
+  .mkc{ border-top:4px solid var(--c1); } .mkc-r{ border-top-color:#2fb36b; }
+  .mkc-h{ display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap; } .mkc-h > b{ font-size:18px; font-weight:900; }
+  .mkc-tag{ font-size:11.5px; font-weight:800; border-radius:999px; padding:2px 9px; background:#e6edff; color:#18338c; } .mkc-r .mkc-tag{ background:#e3f5ea; color:#1d7a46; }
+  .mkc-rate{ margin-left:auto; font-size:12.5px; font-weight:700; color:var(--muted); } .mkc-rate b{ font-size:19px; font-weight:900; color:#1d7a46; }
+  .mkc > .card, .mkx-b > .card, .mkp .mkx-b > .card{ border:0; border-radius:0; box-shadow:none; background:none; padding:8px 0 10px; }
+  .mkc > .card + .card{ border-top:1px solid var(--line); }
+  .mkx{ border-top:1px solid var(--line); } .mkx > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 2px; font-size:13.5px; font-weight:800; }
+  .mkx > summary::-webkit-details-marker{ display:none; } .mkx > summary small{ font-weight:600; color:var(--muted); font-size:12px; margin-left:4px; }
+  .mkx > summary > i{ font-style:normal; color:var(--c1); transition:transform .2s; flex:none; } .mkx[open] > summary > i{ transform:rotate(180deg); }
+  .mkx-w{ font-style:normal; color:#b45309; } .mkx-big{ border-top:1px solid var(--line); } .mkx-big > summary{ font-size:15.5px; padding:2px 0; } .mkx-big[open] > summary{ margin-bottom:10px; }
+  .mkp-bar{ display:flex; height:10px; border-radius:5px; overflow:hidden; margin:2px 0 10px; gap:2px; } .mkp-g{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:6px; }
+  .mkp-g > div{ background:#f6f8fc; border-radius:10px; padding:9px 12px; } .mkp-g b{ display:block; font-size:19px; font-weight:900; margin:2px 0; } .mkp-g small{ color:var(--muted); font-size:12px; }
+  .mkt h2 .mkt-more{ margin-left:auto; border:0; background:none; color:var(--c1); font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
+  .mkt-w{ overflow-x:auto; } .mkt table{ width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  .mkt th, .mkt td{ padding:7px 6px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; } .mkt th{ font-size:12px; color:var(--muted); font-weight:800; }
+  .mkt th:first-child, .mkt td:first-child{ text-align:left; color:var(--muted); font-weight:700; } .mkt .cur{ background:#f1f4fd; } .mkt .yr{ font-size:10.5px; color:var(--muted); margin-right:1px; }
+  .mkt.fold .mko{ display:none; }
+  .mkatt{ border-top:1px solid var(--line); padding-top:10px; } .mkatt-h{ display:flex; align-items:baseline; gap:8px; margin-bottom:6px; } .mkatt-h b{ font-size:15.5px; font-weight:800; } .mkatt-h small{ font-size:12px; color:var(--muted); }
+  .mkatt-seg{ margin-left:auto; display:inline-flex; border:1px solid #d6dce8; border-radius:999px; overflow:hidden; } .mkatt-seg button{ border:0; background:#fff; padding:4px 11px; font:inherit; font-size:12px; font-weight:800; color:#5b6478; cursor:pointer; } .mkatt-seg button.on{ background:#18338c; color:#fff; }
+  .mkatt-g{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:4px; } .mkatt-g > div{ background:#f6f8fc; border-radius:10px; padding:9px 12px; } .mkatt-g small{ display:block; font-size:12px; color:var(--muted); } .mkatt-g b{ display:block; font-size:21px; font-weight:900; margin:2px 0; }
   .mkh{ padding:12px 16px; } .mkh-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .mkh-tg{ display:inline-flex; border:1px solid #d6dce8; border-radius:999px; overflow:hidden; background:#fff; }
   .mkh-tg button{ border:0; background:transparent; padding:5px 12px; font:inherit; font-size:12.5px; font-weight:800; color:#5b6478; cursor:pointer; display:inline-flex; align-items:center; gap:3px; }
   .mkh-tg button.on{ background:#18338c; color:#fff; }
-  .mkh-body{ display:grid; grid-template-columns:150px minmax(0,1fr) minmax(0,1.1fr); gap:14px; align-items:center; margin-top:8px; }
+  .mkh-body{ display:grid; grid-template-columns:150px minmax(0,1fr); gap:10px 14px; align-items:center; margin-top:8px; } .mkh-c2{ grid-column:1 / -1; }
   .mkh-big{ display:flex; flex-direction:column; line-height:1.3; background:#f5faf6; border-radius:12px; padding:10px 12px; }
   .mkh-big .l{ font-size:12px; font-weight:800; color:#2b7a45; } .mkh-big b{ font-size:40px; font-weight:900; color:#1f6b3a; line-height:1.05; } .mkh-big b small{ font-size:18px; }
   .mkh-big .d{ font-size:12px; font-weight:800; } .mkh-big .g{ font-size:11.5px; color:#18338c; font-weight:700; } .mkh-big .n{ font-size:11px; color:#8a93a6; }
   .mkh-lg{ display:flex; gap:12px; font-size:12px; font-weight:800; } .mkh-lg small{ font-weight:700; opacity:.8; }
   .mkh-note{ font-size:11px; color:#9aa1ad; margin-top:6px; }
-  @media (max-width:1100px){ .mkh-body{ grid-template-columns:1fr; } }
+  @media (max-width:1100px){ .mkh-body{ grid-template-columns:1fr; } .mk .mk-rh, .mk .mk-r2{ grid-template-columns:1fr; } .mkp-g{ grid-template-columns:1fr; } }
   .mkb-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
   .mkb-t{ font-size:15px; font-weight:900; }
   .mkb .seg{ display:inline-flex; background:#eef1f7; border-radius:10px; padding:3px; gap:2px; }
@@ -620,11 +641,8 @@
     const jl = G.join ? fmt(goalJ) + '명' : '지난달 ' + fmt(goalJ) + '명', rl = G.rereg ? fmt(goalR) + '명' : '지난달 ' + fmt(goalR) + '명';
     const proj = (x)=> last ? Math.round(x / last * DAYS) : 0;
     const validStart = (D.find((o)=> o.valid != null) || {}).valid, vmax = upto.reduce((m, o)=> o.valid != null && o.valid > m.v ? { v: o.valid, d: o.d } : m, { v: -1, d: 0 });
-    const tiles = '<div class="mk-row mk-r3">' +
-      tile('신규 등록', join, goalJ, jl, 'var(--g)', false, '이대로면 월말 <b>' + proj(join) + '명</b>' + (G.join ? '' : ' · 목표가 없어 지난달 실적과 비교')) +
-      tile('재등록', rereg, goalR, rl, '#9aa1b2', false, '이달 만료 ' + fmt(expMonth) + '명 · 남은 만료 <b>' + fmt(Math.max(0, expMonth - expSoFar)) + '명</b>') +
-      tile('유효 회원', L.valid || 0, VALID_GOAL, fmt(VALID_GOAL) + '명', 'var(--y)', true, '이달 1일 ' + fmt(validStart) + '명 → <b>' + ((L.valid || 0) - (validStart || 0) >= 0 ? '+' : '') + fmt((L.valid || 0) - (validStart || 0)) + '명</b> · 최고 ' + fmt(vmax.v) + '명(' + vmax.d + '일)') +
-      '</div>';
+    const tJ = tile('신규 등록', join, goalJ, jl, 'var(--g)', false, '이대로면 월말 <b>' + proj(join) + '명</b>' + (G.join ? '' : ' · 목표가 없어 지난달 실적과 비교')), tR = tile('재등록', rereg, goalR, rl, '#9aa1b2', false, '이달 만료 ' + fmt(expMonth) + '명 · 남은 만료 <b>' + fmt(Math.max(0, expMonth - expSoFar)) + '명</b>'), tV = tile('유효 회원', L.valid || 0, VALID_GOAL, fmt(VALID_GOAL) + '명', 'var(--y)', true, '이달 1일 ' + fmt(validStart) + '명 → <b>' + ((L.valid || 0) - (validStart || 0) >= 0 ? '+' : '') + fmt((L.valid || 0) - (validStart || 0)) + '명</b> · 최고 ' + fmt(vmax.v) + '명(' + vmax.d + '일)');
+    const tiles = '<div class="mk-row mk-r3">' + tJ + tR + tV + '</div>';
 
     // ---- 주차 (월~일) ----
     const mondayOff = (FIRST_DOW + 6) % 7;   // 1일이 그 주 몇 번째 칸인지 (월=0)
@@ -643,16 +661,15 @@
     const convJ = tour ? join / tour : 0;
     const thisWeekExp = weeks[weekOf(Math.min(DAYS, dNum))].filter((d)=> d >= dNum).reduce((s, d)=> s + ((byD[d] || {}).expire || 0), 0);
     const wd0 = weeks[weekOf(Math.min(DAYS, dNum))].filter((d)=> d >= dNum);
-    const funnels = '<div class="mk-row mk-r2">' +
-      '<div class="card"><h2>신규 회원 전환 <small>이번 달</small></h2>' +
+    const fJ = '<div class="card"><h2>신규 회원 전환 <small>이번 달</small></h2>' +
         fb('신규 문의', inq, 100, 'var(--c1)') + fc('방문 전환', pct(tour, inq), 'var(--navy)') + fb('신규 방문', tour, tour / mx * 100, 'var(--c1)') +
         fc('등록 전환', pct(join, tour), convJ < 0.5 ? 'var(--r)' : '#1d7a46') + fb('신규 등록', join, join / mx * 100, 'var(--g)') +
-        (cNow != null && cPrev != null ? '<div class="note">지난주 방문→등록 ' + Math.round(cPrev * 100) + '% → 이번 주 <b class="' + (cNow < cPrev ? 'dn' : 'up') + '">' + Math.round(cNow * 100) + '%</b>' + (cNow < cPrev - 0.05 ? ' · 상담에서 놓치고 있어요' : '') + '</div>' : '') + '</div>' +
-      '<div class="card"><h2>재등록 회원 전환 <small>이번 달</small></h2>' +
+        (cNow != null && cPrev != null ? '<div class="note">지난주 방문→등록 ' + Math.round(cPrev * 100) + '% → 이번 주 <b class="' + (cNow < cPrev ? 'dn' : 'up') + '">' + Math.round(cNow * 100) + '%</b>' + (cNow < cPrev - 0.05 ? ' · 상담에서 놓치고 있어요' : '') + '</div>' : '') + '</div>';
+    const fR = '<div class="card"><h2>재등록 회원 전환 <small>이번 달</small></h2>' +
         fb('이달 만료자', expMonth, 100, '#c3c8d4') + fc('지금까지 만료', fmt(expSoFar) + '명', 'var(--ink)') + fb('만료된 회원', expSoFar, expSoFar / mxE * 100, '#9aa1b2') +
         fc('재등록 전환', pct(rereg, expSoFar), '#1d7a46') + fb('재등록', rereg, rereg / mxE * 100, '#6b7280') +
-        '<div class="note">이달 만료 ' + fmt(expMonth) + '명 중 재등록 ' + pct(rereg, expMonth) + ' · 남은 만료 ' + fmt(Math.max(0, expMonth - expSoFar)) + '명' + (wd0.length ? ' · 이번 주(' + wd0[0] + '~' + wd0[wd0.length - 1] + '일) 만료 <b>' + fmt(thisWeekExp) + '명</b> 먼저 연락' : '') + '</div></div>' +
-      '</div>';
+        '<div class="note">이달 만료 ' + fmt(expMonth) + '명 중 재등록 ' + pct(rereg, expMonth) + ' · 남은 만료 ' + fmt(Math.max(0, expMonth - expSoFar)) + '명' + (wd0.length ? ' · 이번 주(' + wd0[0] + '~' + wd0[wd0.length - 1] + '일) 만료 <b>' + fmt(thisWeekExp) + '명</b> 먼저 연락' : '') + '</div></div>';
+    const funnels = '<div class="mk-row mk-r2">' + fJ + fR + '</div>';
 
     // ---- 왼쪽: 문의 채널 + 등록 유입 ----
     const rank = (pairs, total, color)=>{ const m = Math.max(1, ...pairs.map((p)=> p[1])); let prev = null, rk = 0;
@@ -680,17 +697,16 @@
     const revs = upto.filter((o)=> o.review != null), revLast = revs.length ? revs[revs.length - 1].review : null, revGain = revs.length > 1 ? revLast - revs[0].review : null;
     const on = [['플레이스 방문', sum('place'), '회'], ['네이버 리뷰', revLast || 0, '개'], ['인스타 게시', sum('insta'), '건'], ['블로그 게시', sum('blog'), '건'], ['당근', sum('karrot'), '건']], onM = Math.max(1, ...on.map((x)=> x[1]));
     const called = sum('called'), expCalled = sum('expCalled');
-    const mid = '<div class="mk-col">' +
-      '<div class="card"><h2>오프라인 <small>이번 달 · 마케팅 KPI 탭</small></h2>' + off.map((x)=> gbar(x[0], x[1], offM, '장')).join('') +
-        '<div class="note">쿠폰 ' + fmt(sum('coupon')) + '장 → 쿠폰 체험 ' + couponTrial + '명 → 쿠폰 등록 <b>' + couponJoin + '명</b>' + (couponJoin ? ' · 등록 1명에 약 <b>' + fmt(Math.round(sum('coupon') / couponJoin / 10) * 10) + '장</b>' : '') + '</div></div>' +
-      '<div class="card"><h2>온라인 <small>이번 달 · 마케팅 KPI 탭</small></h2>' + on.map((x)=> gbar(x[0], x[1], onM, x[2])).join('') +
+    const cOff = '<div class="card"><h2>오프라인 <small>이번 달 · 마케팅 KPI 탭</small></h2>' + off.map((x)=> gbar(x[0], x[1], offM, '장')).join('') +
+        '<div class="note">쿠폰 ' + fmt(sum('coupon')) + '장 → 쿠폰 체험 ' + couponTrial + '명 → 쿠폰 등록 <b>' + couponJoin + '명</b>' + (couponJoin ? ' · 등록 1명에 약 <b>' + fmt(Math.round(sum('coupon') / couponJoin / 10) * 10) + '장</b>' : '') + '</div></div>';
+    const cOn = '<div class="card"><h2>온라인 <small>이번 달 · 마케팅 KPI 탭</small></h2>' + on.map((x)=> gbar(x[0], x[1], onM, x[2])).join('') +
         '<div class="note">' + (revGain != null ? '네이버 리뷰 이번 달 <b class="up">+' + fmt(revGain) + '</b>' : '') + (onLast ? ' · 플레이스 방문 하루 평균 <b>' + fmt(sum('place') / onLast) + '회</b>' : '') + '</div>' +
-        (onLast && onLast < last ? '<div class="mk-warn">온라인 칸은 ' + onLast + '일까지만 입력돼 있어요</div>' : '') + '</div>' +
-      '<div class="card"><h2>TM <small>이번 달 연락 · 마케팅 KPI 탭</small></h2>' +
+        (onLast && onLast < last ? '<div class="mk-warn">온라인 칸은 ' + onLast + '일까지만 입력돼 있어요</div>' : '') + '</div>';
+    const cTM = '<div class="card"><h2>TM <small>이번 달 연락 · 마케팅 KPI 탭</small></h2>' +
         gbar('미출석 연락', called, L.absent || 1, ' / ' + fmt(L.absent) + '명') + gbar('만료 연락', expCalled, expMonth || 1, ' / ' + fmt(expMonth) + '명') +
         '<div class="note">미출석 = 7일 이상 안 온 ' + fmt(L.absent) + '명 중 · 만료 = 이달 만료 ' + fmt(expMonth) + '명 중</div>' +
-        (!called ? '<div class="mk-warn">미출석 연락 기록 0건 · 연락하면 그날 칸에 숫자 적기</div>' : '') + '</div>' +
-      '</div>';
+        (!called ? '<div class="mk-warn">미출석 연락 기록 0건 · 연락하면 그날 칸에 숫자 적기</div>' : '') + '</div>';
+    const mid = '<div class="mk-col">' + cOff + cOn + cTM + '</div>';
 
     // ---- 오른쪽: 월별 고객 지표 (OutPut_지표) ----
     let right = '';
@@ -918,8 +934,8 @@
         s += '<div class="mkh-body"><div class="mkh-big"><span class="l">' + nl + ' ' + LBL[m] + ' 비율' + (V.p !== 'd' ? ' · 평균' : '') + '</span><b>' + Math.round(cur) + '<small>%</small></b>' +
           '<span class="d" style="color:' + (df == null ? '#6b7280' : df >= 0 ? '#15803d' : '#c2410c') + '">' + (df == null ? '' : (df >= 0 ? '▲ ' : '▼ ') + Math.abs(df).toFixed(1) + '%p ' + pl) + '</span>' +
           '<span class="g">' + (goal - cur > 0 ? '목표 ' + goal + '%까지 ' + (goal - cur).toFixed(1) + '%p' : '목표 ' + goal + '% 달성 🎉') + '</span><span class="n">유효 ' + last.v + '명 중 ' + (m === 'gy' ? last.ngy : last.ng) + '명</span></div>' +
-          '<div class="mkh-c1">' + line([m], 420, 140, lo, hi, goal) + '</div>' +
-          '<div class="mkh-c2">' + line(['g', 'y', 'r'], 460, 140, 0, Math.min(100, Math.ceil((Math.max(...ser.map((o)=> Math.max(o.g, o.y, o.r))) + 5) / 10) * 10), null) +
+          '<div class="mkh-c1">' + line([m], 620, 150, lo, hi, goal) + '</div>' +
+          '<div class="mkh-c2">' + line(['g', 'y', 'r'], 860, 160, 0, Math.min(100, Math.ceil((Math.max(...ser.map((o)=> Math.max(o.g, o.y, o.r))) + 5) / 10) * 10), null) +
           '<div class="mkh-lg"><span style="color:#2F9E55">● 습관 ' + Math.round(last.g) + '% ' + ch('g') + '</span><span style="color:#b8860b">● 주의 ' + Math.round(last.y) + '% ' + ch('y') + '</span><span style="color:#E0564A">● 위험 ' + Math.round(last.r) + '% ' + ch('r') + '</span></div></div></div>' +
           (ser.some((o)=> o.e) ? '<div class="mkh-note">일부 기간은 출석 기록으로 거슬러 계산한 추정값이에요</div>' : '');
         box.innerHTML = s;
@@ -927,12 +943,112 @@
       box.querySelectorAll('.mkh-tg button').forEach((b)=> b.onclick = ()=>{ V[b.parentNode.getAttribute('data-k')] = b.getAttribute('data-v'); try{ localStorage.setItem('rf_habit_kpi', JSON.stringify(V)); }catch(e){} mkHabit(); });
     }
 
-    $('kpiMain').innerHTML = '<div class="mk">' + briefHtml + '<div class="card mkh" id="mkHabit"></div>' + strip + tiles + funnels +
-      '<div class="mk-row mk-r3"><div class="mk-col">' + left + '</div>' + mid + '<div class="mk-col">' + right + '</div></div>' +
-      prodHtml +
-      '<div class="mk-row mk-rc">' + calCard + '<div class="mk-col"><div class="card" id="mkDay"></div>' + wk + '</div></div>' +
+    // ---- 새 배치용: 월별 고객 지표 가로 표 ----
+    let rightH = '';
+    if(X.out && X.out.length){
+      const rs = X.out.filter((o)=> o.y * 12 + o.m <= curKey && !(o.re == null && o.nw == null && o.ex == null)).slice(-14), nR = rs.length, SHOWN = 4;
+      const isCur = (o)=> o.y === +today.slice(0, 4) && o.m === mNum;
+      const cls = (o, i)=> (i < nR - SHOWN ? 'mko ' : '') + (isCur(o) ? 'cur' : '');
+      const head = rs.map((o, i)=> '<th class="' + cls(o, i) + '">' + (i === 0 || o.m === 1 || i === nR - SHOWN ? '<span class="yr">' + String(o.y).slice(2) + '.</span>' : '') + o.m + '월</th>').join('');
+      const line = (lab, f)=> '<tr><td>' + lab + '</td>' + rs.map((o, i)=> '<td class="' + cls(o, i) + '">' + f(o) + '</td>').join('') + '</tr>';
+      const rateOf = (o)=> o.ex ? Math.round((o.re || 0) / o.ex * 100) : null;
+      rightH = '<div class="card mkt fold"><h2>월별 고객 지표 <small>OutPut_지표</small>' + (nR > SHOWN ? '<button type="button" class="mkt-more">◂ 이전 달</button>' : '') + '</h2><div class="mkt-w"><table><tr><th></th>' + head + '</tr>' +
+        line('유효', (o)=> o.v != null ? fmt(o.v) : isCur(o) && L.valid ? fmt(L.valid) + '*' : '-') +
+        line('신규', (o)=> fmt(o.nw)) + line('재등록', (o)=> fmt(o.re)) + line('등록 합', (o)=> fmt(o.sum)) + line('만료자', (o)=> fmt(o.ex)) +
+        line('<b>재등록률</b>', (o)=>{ const r = rateOf(o); if(r == null) return '-'; return '<b style="color:' + (isCur(o) ? 'var(--muted)' : r >= 55 ? '#1d7a46' : r < 40 ? '#b42328' : 'var(--ink)') + '">' + r + '%</b>'; }) +
+        '</table></div><div class="note">* 이번 달 유효는 오늘 기준 · 이번 달은 ' + last + '일까지 · 재등록률 = 재등록 ÷ 만료자</div>' +
+        (lyOut && lyOut.nw != null ? '<div class="mk-ins">작년 ' + mNum + '월 신규 <b>' + fmt(lyOut.nw) + '명</b> → 올해는 ' + last + '일 만에 <b>' + fmt(join) + '명</b>이에요.</div>' : '') + '</div>';
+    } else rightH = right;
+
+    // ---- 새 배치용: 종합 (상품별 누적 판매 요약) ----
+    let prodTop = prodHtml;
+    if(S){
+      const gs = [['신규', mem.filter((t)=> /^신규$/.test(t.kind) && t.amt > 0), 'var(--c1)'], ['재등록', mem.filter((t)=> /재등록/.test(t.kind) && t.amt > 0), '#2fb36b'], ['부가·기타', mem.filter((t)=> !/^신규$/.test(t.kind) && !/재등록/.test(t.kind) && t.amt > 0), '#9aa1b2']];
+      const amtOf = (g)=> g[1].reduce((x, t)=> x + t.amt, 0), tot = gs.reduce((a, g)=> a + amtOf(g), 0) || 1;
+      prodTop = '<div class="card mkp"><h2>종합 · 상품별 누적 판매 <small>이번 달 · 회원권 매출 ' + fmt(tot) + '원</small></h2>' +
+        '<div class="mkp-bar">' + gs.map((g)=> '<i style="flex:' + (amtOf(g) || 0.0001) + ';background:' + g[2] + '"></i>').join('') + '</div>' +
+        '<div class="mkp-g">' + gs.map((g)=>{ const a = amtOf(g), n = g[1].length; return '<div><span style="color:' + g[2] + ';font-weight:800">■ ' + g[0] + '</span> <small>매출의 ' + pct(a, tot) + '</small><b>' + fmt(a) + '원</b><small>' + n + '건 · 객단가 ' + fmt(n ? Math.round(a / n) : 0) + '원</small></div>'; }).join('') + '</div>' +
+        '<details class="mkx"><summary><span>상품별 목록 <small>상품별 건수 · 비율 · 금액</small></span><i>▾</i></summary><div class="mkx-b">' + prodHtml + '</div></details></div>';
+    }
+
+    // ---- 새 배치용: 신규 · 재등록 두 칸 ----
+    const sumRow = (title, sub, body, warn)=> '<details class="mkx"><summary><span>' + title + ' <small>' + sub + '</small>' + (warn ? ' <em class="mkx-w">⚠</em>' : '') + '</span><i>▾</i></summary><div class="mkx-b">' + body + '</div></details>';
+    const inflowTop = S ? cnt(newRegs.filter((t)=> t.inflow), (t)=> t.inflow.replace(/\s*[ㅣ|]\s*/g, ' ').replace(/에서 보고$/, '')).slice(0, 3).map((p)=> esc(p[0]) + ' ' + p[1]).join(' · ') : '';
+    const onPosts = sum('insta') + sum('blog') + sum('karrot'), offSum = off.reduce((a, x)=> a + x[1], 0);
+    const colJ = '<div class="card mkc mkc-j"><div class="mkc-h"><b>신규</b><span class="mkc-tag">새 회원 만들기</span></div>' + tJ + fJ +
+      sumRow('유입 · 문의 채널', inflowTop || '등록 유입 TOP · 신규 문의 채널', left, /mk-warn/.test(left)) +
+      sumRow('마케팅 활동', '온라인 게시 ' + fmt(onPosts) + '건 · 오프라인 ' + fmt(offSum) + '장 · 쿠폰 등록 ' + couponJoin + '명', cOff + cOn, /mk-warn/.test(cOff + cOn)) + '</div>';
+    const colR = '<div class="card mkc mkc-r"><div class="mkc-h"><b>재등록 · 관리</b><span class="mkc-tag">있는 회원 지키기</span><span class="mkc-rate">재등록률 <b>' + pct(rereg, expSoFar) + '</b> <small>지금까지 만료 ' + fmt(expSoFar) + '명 중</small></span></div>' +
+      tR + tV + '<div id="mkAtt" class="mkatt"><div class="note">출석률 불러오는 중…</div></div>' +
+      sumRow('연락 관리 (TM)', '만료 연락 ' + fmt(expCalled) + ' / ' + fmt(expMonth) + ' · 미출석 연락 ' + fmt(called) + ' / ' + fmt(L.absent), cTM, !called) +
+      sumRow('재등록 전환 상세', '이달 만료 ' + fmt(expMonth) + ' · 남은 만료 ' + fmt(Math.max(0, expMonth - expSoFar)) + '명', fR) + '</div>';
+
+    // ---- 출석률 (다짐 대시보드 출석률 · 평일 평균) ----
+    async function mkAttend(){
+      const box = $('mkAtt'); if(!box) return;
+      const td0 = today.slice(0, 10), Y0 = +td0.slice(0, 4), M0 = +td0.slice(5, 7);
+      const ymK = (y, m)=> y + '-' + String(m).padStart(2, '0');
+      const isWd = (k)=>{ const g = new Date(k + 'T00:00:00Z').getUTCDay(); return g >= 1 && g <= 5; };
+      async function month(y, m){
+        const key = 'rf_attr_' + ymK(y, m), cur = y === Y0 && m === M0;
+        try{ const c = JSON.parse(localStorage.getItem(key) || 'null'); if(c && (!cur || Date.now() - c.at < 3600e3)) return c.d; }catch(e){}
+        const lastD = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const s = new Date(Date.UTC(y, m - 1, 1) - 9 * 3600e3).toISOString(), e = new Date(Date.UTC(y, m - 1, lastD, 23, 59, 59, 999) - 9 * 3600e3).toISOString();
+        const r = await dg('query RunFitKpiAtt($s: LXDateTime!, $e: LXDateTime!){ dashboard(startDate: $s, endDate: $e, isRefresh: false){ memberAttendanceRate{ date value } } }', { s, e });
+        const d = {}; ((r && r.dashboard && r.dashboard.memberAttendanceRate) || []).forEach((x)=>{ const k = new Date(Date.parse(x.date) + 9 * 3600e3).toISOString().slice(0, 10); if(x.value != null) d[k] = +x.value; });
+        try{ localStorage.setItem(key, JSON.stringify({ at: Date.now(), d })); }catch(e){}
+        return d;
+      }
+      const months = []; for(let i = 5; i >= 0; i--){ const t = new Date(Date.UTC(Y0, M0 - 1 - i, 1)); months.push([t.getUTCFullYear(), t.getUTCMonth() + 1]); }
+      const R = {};
+      try{
+        for(const [y, m] of months){ Object.assign(R, await month(y, m)); Object.assign(R, await month(y - 1, m)); }
+        const pm = new Date(Date.UTC(Y0, M0 - 2, 1)); Object.assign(R, await month(pm.getUTCFullYear(), pm.getUTCMonth() + 1));
+      }catch(e){ box.innerHTML = '<div class="note">출석률을 불러오지 못했어요 (다짐 로그인 확인)</div>'; return; }
+      const avg = (ks)=>{ const v = ks.filter((k)=> k < td0 && isWd(k) && R[k] != null).map((k)=> R[k]); return v.length ? v.reduce((a, b)=> a + b, 0) / v.length : null; };
+      const addD = (k, n)=> new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+      const monthKeys = (y, m)=>{ const n = new Date(Date.UTC(y, m, 0)).getUTCDate(); return Array.from({ length: n }, (_, i)=> ymK(y, m) + '-' + String(i + 1).padStart(2, '0')); };
+      const WD = '일월화수목금토';
+      let mode = 'm'; try{ mode = localStorage.getItem('rf_att_mode') || 'm'; }catch(e){}
+      const draw = ()=>{
+        let lab, val, cmpLab, cmp, sub = '';
+        if(mode === 'd'){ let k = addD(td0, -1); while(!isWd(k) || R[k] == null){ k = addD(k, -1); if(k < addD(td0, -14)) break; }
+          lab = (+k.slice(5, 7)) + '.' + (+k.slice(8)) + '(' + WD[new Date(k + 'T00:00:00Z').getUTCDay()] + ') 출석률'; val = R[k]; const p = R[addD(k, -7)];
+          cmpLab = '지난주 같은 요일'; cmp = val != null && p != null ? val - p : null; }
+        else if(mode === 'w'){ const g = (new Date(td0 + 'T00:00:00Z').getUTCDay() + 6) % 7, mon = addD(td0, -g);
+          const cw = Array.from({ length: 7 }, (_, i)=> addD(mon, i)), pw = cw.map((k)=> addD(k, -7));
+          val = avg(cw); if(val == null){ val = avg(pw); lab = '지난주 평일 평균'; cmp = null; cmpLab = ''; } else { lab = '이번 주 평일 평균'; const p = avg(pw); cmp = p != null ? val - p : null; cmpLab = '지난주'; } }
+        else { val = avg(monthKeys(Y0, M0)); lab = M0 + '월 평일 평균'; const ly = avg(monthKeys(Y0 - 1, M0)); cmp = val != null && ly != null ? val - ly : null; cmpLab = '작년 ' + M0 + '월'; 
+          const pm = new Date(Date.UTC(Y0, M0 - 2, 1)), pv = avg(monthKeys(pm.getUTCFullYear(), pm.getUTCMonth() + 1)); if(pv != null && val != null) sub = '지난달 ' + Math.round(pv) + '% · ' + (val - pv >= 0 ? '▲' : '▼') + Math.abs(val - pv).toFixed(1) + '%p'; }
+        const series = months.map(([y, m])=> ({ m, a: avg(monthKeys(y, m)), b: avg(monthKeys(y - 1, m)) }));
+        const vs = series.flatMap((o)=> [o.a, o.b]).filter((x)=> x != null), lo = vs.length ? Math.floor(Math.min(...vs) / 5) * 5 - 5 : 0, hi = vs.length ? Math.ceil(Math.max(...vs) / 5) * 5 + 5 : 100;
+        const W = 420, H = 120, Lx = 30, Rx = 40, T = 10, B = 20, iw = W - Lx - Rx, ih = H - T - B, n = series.length;
+        const x = (i)=> Lx + iw * i / Math.max(1, n - 1), yv = (v)=> T + ih - ih * (v - lo) / Math.max(1, hi - lo);
+        let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">';
+        [lo, (lo + hi) / 2, hi].forEach((k)=>{ svg += '<line x1="' + Lx + '" x2="' + (W - Rx) + '" y1="' + yv(k) + '" y2="' + yv(k) + '" stroke="#eef1f6"/><text x="' + (Lx - 4) + '" y="' + (yv(k) + 3.5) + '" font-size="10" fill="#9aa1ad" text-anchor="end">' + Math.round(k) + '%</text>'; });
+        const pl = (key, c, dash)=>{ const pts = series.map((o, i)=> o[key] != null ? x(i) + ',' + yv(o[key]) : null).filter(Boolean); return pts.length ? '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + c + '" stroke-width="' + (dash ? 1.6 : 2.6) + '"' + (dash ? ' stroke-dasharray="4 3"' : '') + '/>' : ''; };
+        svg += pl('b', '#9aa1b2', true) + pl('a', '#2fb36b', false);
+        series.forEach((o, i)=>{ svg += '<text x="' + x(i) + '" y="' + (H - 5) + '" font-size="10" fill="#6b7280" text-anchor="middle">' + o.m + '월</text>'; if(o.a != null) svg += '<circle cx="' + x(i) + '" cy="' + yv(o.a) + '" r="3" fill="#2fb36b"><title>' + o.m + '월 올해 ' + o.a.toFixed(1) + '% · 작년 ' + (o.b != null ? o.b.toFixed(1) + '%' : '-') + '</title></circle>'; });
+        const la = series[n - 1]; if(la && la.a != null) svg += '<text x="' + (x(n - 1) + 5) + '" y="' + (yv(la.a) + 3.5) + '" font-size="10.5" font-weight="800" fill="#2fb36b">올해</text>';
+        if(la && la.b != null) svg += '<text x="' + (x(n - 1) + 5) + '" y="' + (yv(la.b) + 3.5) + '" font-size="10.5" fill="#9aa1b2">작년</text>';
+        svg += '</svg>';
+        box.innerHTML = '<div class="mkatt-h"><b>출석률</b><small>다짐 출석률 · 평일 기준</small><span class="mkatt-seg">' + [['d', '일'], ['w', '주'], ['m', '월']].map((o)=> '<button type="button" data-am="' + o[0] + '" class="' + (o[0] === mode ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</span></div>' +
+          '<div class="mkatt-g"><div><small>' + lab + '</small><b>' + (val != null ? val.toFixed(1) + '%' : '-') + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' +
+          '<div><small>' + (cmpLab || '비교') + ' 대비</small><b class="' + (cmp == null ? '' : cmp >= 0 ? 'up' : 'dn') + '">' + (cmp == null ? '-' : (cmp >= 0 ? '▲ ' : '▼ ') + Math.abs(cmp).toFixed(1) + '%p') + '</b></div></div>' +
+          sumRow('최근 월별 출석률', '평일 평균 · 올해 vs 작년', svg + '<div class="note">' + series.map((o)=> o.m + '월 ' + (o.a != null ? Math.round(o.a) + '%' : '-') + (o.b != null ? ' (작년 ' + Math.round(o.b) + '%)' : '')).join(' · ') + '</div>');
+        box.querySelectorAll('[data-am]').forEach((b)=> b.onclick = ()=>{ mode = b.getAttribute('data-am'); try{ localStorage.setItem('rf_att_mode', mode); }catch(e){} draw(); });
+      };
+      draw();
+    }
+
+    // ---- 새 배치: 보고 브리핑 → 종합 → 신규 | 재등록 → 습관 | 월별 고객 지표 → 상세 (어제 마감은 달력의 그날 지표로) ----
+    $('kpiMain').innerHTML = '<div class="mk">' + briefHtml + prodTop +
+      '<div class="mk-row mk-r2">' + colJ + colR + '</div>' +
+      '<div class="mk-row mk-rh"><div class="card mkh" id="mkHabit"></div>' + rightH + '</div>' +
+      '<details class="card mkx mkx-big"><summary><span>상세 <small>마케팅 달력 · 그날 지표(어제 마감 포함) · 주차별 흐름</small></span><i>▾</i></summary><div class="mkx-b"><div class="mk-row mk-rc">' + calCard + '<div class="mk-col"><div class="card" id="mkDay"></div>' + wk + '</div></div></div></details>' +
       '</div>';
-    mkDay(MKSEL); mkBrief(); mkHabit();
+    mkDay(MKSEL); mkBrief(); mkHabit(); mkAttend();
+    { const mt = $('kpiMain').querySelector('.mkt'), mb = mt && mt.querySelector('.mkt-more'); if(mb) mb.onclick = ()=>{ const f = mt.classList.toggle('fold'); mb.textContent = f ? '◂ 이전 달' : '▸ 최근 4개월'; }; }
     $('kpiMain').querySelectorAll('[data-mkd]').forEach((b)=> b.addEventListener('click', ()=>{ MKSEL = +b.getAttribute('data-mkd');
       $('kpiMain').querySelectorAll('[data-mkd]').forEach((x)=> x.classList.toggle('sel', x === b)); mkDay(MKSEL); }));
 
