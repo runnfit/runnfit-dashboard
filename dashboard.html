@@ -932,6 +932,7 @@
   const holdMap = new Map();   // memberId → 홀딩 끝나는 날 'YYYY-MM-DD'
   let holdAt = 0;
   async function loadHolds(ids){
+    if(LITE) return;
     if(holdAt && Date.now() - holdAt < 12 * 3600e3) return;
     if(!holdAt){ try{ const sv = JSON.parse(localStorage.getItem('rf_holds_v1') || 'null'); if(sv && Date.now() - sv.at < 12 * 3600e3){ holdMap.clear(); Object.keys(sv.m).forEach((k)=> holdMap.set(k, sv.m[k])); holdAt = sv.at; return; } }catch(e){} }
     const now = Date.now(), today = todayKst(), next = new Map();
@@ -978,6 +979,8 @@
   const grid = $('grid'), notice = $('notice');
   let viewDate = todayKst();
   // 빠른 모드 상태 (아래 fastMode에서 정함). 'follower'·'pending'이면 다짐에 직접 묻지 않고 대표 기기 결과를 받는다
+  // 긴급 가벼운 모드: 다짐 화면이 막히지 않게 무거운 계산(30일·신규·띠·홀딩·지난 기록·회원앱 동기화·그래프 지난 날)을 모두 끔. 오늘 출석 목록과 카드만 다짐에 물음
+  var LITE = true;
   var FMx = { mode: 'off', follow(){ return this.mode === 'follower' || this.mode === 'pending'; } };
   try{ if(JSON.parse(localStorage.getItem('rf_fm_v1') || 'null')) FMx.mode = 'pending'; }catch(e){}
   let cards = [];
@@ -1579,7 +1582,7 @@
       }
       const days = []; for(let i = 0; i < 30; i++) days.push(addDays(start, i));
       const monthDays = []; for(let d = today.slice(0, 8) + '01'; d <= today; d = addDays(d, 1)) monthDays.push(d);
-      const need = [...new Set(days.concat(monthDays))].filter((d)=> d !== today && !dayCount.has(d));
+      const need = LITE ? [] : [...new Set(days.concat(monthDays))].filter((d)=> d !== today && !dayCount.has(d));
       let k = 0;
       if(need.length) try{ drawChart(days, today); }catch(e){}
       await Promise.all(Array.from({ length: 2 }, async ()=>{ while(k < need.length){ const d = need[k++]; dayCount.set(d, await safe(()=> countBetween(dayStart(d), dayEnd(d), gql))); } }));
@@ -2309,6 +2312,7 @@
     const NB_ATT_Q = 'query RunFitStaffNewAtt($id: String!, $d: DateFilterInput!) { managerMembers { attendances(memberId: $id, date: $d, paging: {limit: 300, offset: 0}) { status attendAt } } }';
   let nbAt = 0, nbBusy = false, nbList = [];
   async function loadNewbies(today){
+    if(LITE){ const b = $('newbies'); if(b && nbMode === 'new' && !nbAt) b.innerHTML = '<div class="mempty">다짐 오류를 막으려고 잠시 꺼뒀어요</div>'; return; }
     if(FMx.follow()) return;
     const box = $('newbies'); if(!box || nbBusy || Date.now() - nbAt < 10 * 60e3) return;
     nbBusy = true;
@@ -2367,6 +2371,7 @@
   try{ const sv = JSON.parse(localStorage.getItem('rf_vr_v1') || 'null');
     if(sv && sv.day === todayKst() && Array.isArray(sv.list)){ vrList = sv.list; vrAt = sv.at; setTimeout(()=>{ try{ v30Status.clear(); vrList.forEach((m)=> v30Status.set(m.id, m.n30)); drawValid30(); render(); vrAt = 1; }catch(e){} }, 0); } }catch(e){}   // vrAt=1 → 다시 계산은 뒤에서
   async function loadValid30(today, force){
+    if(LITE){ const b = $('newbies'); if(b && nbMode !== 'new' && !vrList.length) b.innerHTML = '<div class="mempty">다짐 오류를 막으려고 잠시 꺼뒀어요</div>'; return; }
     if(FMx.follow() && !force) return;
     const box = $('newbies'); if(!box || vrBusy || (!force && Date.now() - vrAt < 2 * 3600e3)) return;
     vrBusy = true;
@@ -2424,6 +2429,7 @@
   function hbMerge(o){ let ch = false; Object.keys(o || {}).forEach((d)=>{ const a = HB[d], b = o[d]; if(!b) return; if(!a || (a.e && !b.e) || (!!a.e === !!b.e && JSON.stringify(a) !== JSON.stringify(b))){ HB[d] = b; ch = true; } }); if(ch){ hbSave(); if(nbMode === 'habit') drawHabit(); } }
   let hbFillDay = '';
   async function hbBackfill(all, today){
+    if(LITE) return;
     if(hbFillDay === today || FMx.follow()) return;
     { const hr = new Date(Date.now() + 9 * 3600e3).getUTCHours(); if(hr >= 7 && hr < 22) return; }   // 거슬러 채우기는 한가한 밤(22시~7시)에만
     hbFillDay = today;
@@ -2564,6 +2570,7 @@
     for(let t = 0; t < 40 && !beltAll; t++) await new Promise((r)=> setTimeout(r, 500));
   }
   async function loadBeltCounts(force){
+    if(LITE){ const b = $('beltTiles'); if(b && !beltAll) b.innerHTML = '<div class="mempty">다짐 오류를 막으려고 잠시 꺼뒀어요</div>'; return; }
     if(FMx.follow() && !force) return;
     const box = $('beltTiles'); if(!box || beltBusy || (!force && Date.now() - beltAt < 10 * 60e3)) return;
     beltBusy = true;
@@ -2946,7 +2953,7 @@
 
     // ---------- 10분마다 회원권·홀딩·전화번호 맞추기 ----------
     async function periodic(){
-      if(!auth || st.running || FMx.follow()) return;
+      if(!auth || st.running || FMx.follow() || LITE) return;
       st.running = true;
       try{ await syncMembers(false); st.ok = Date.now(); st.err = ''; }
       catch(e){ if(!(e instanceof AuthError)) st.err = e.message || String(e); }
