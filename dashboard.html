@@ -3098,7 +3098,10 @@
       try{
         if(!doors){ const d = await gql('query RunFitDoors{ entranceDoors{ id name } }', {}, { now: true }); doors = ((d && d.entranceDoors) || []).map((x)=> x.id); }
         if(!doors.length) throw new Error('등록된 출입문이 없어요');
-        await gql('mutation RunFitDoorOpen($ids: [String]){ openEntranceDoor(entranceDoorIds: $ids){ id } }', { ids: doors }, { now: true });
+        const r = await gql('mutation RunFitDoorOpen($ids: [String]){ openEntranceDoor(entranceDoorIds: $ids){ __typename ... on EntranceDoor { id status } } }', { ids: doors }, { now: true });
+        const res = [].concat((r && r.openEntranceDoor) || []);
+        const bad = res.find((x)=> x && x.__typename && x.__typename !== 'EntranceDoor');
+        if(bad) throw new Error(bad.__typename);
         say('ok', '✓ 열었어요', 2500);
       }catch(e){ say('bad', '⚠ 다시 눌러주세요', 3000); b.title = '출입문을 열지 못했어요: ' + ((e && e.message) || ''); }
       busy = false;
