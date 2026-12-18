@@ -1091,7 +1091,7 @@
         (msgs.length || holdInfo(c.id) ? '<div class="msgs">' + holdLine(c.id) + msgs.map((m)=> '<p class="' + m.k + '">' + esc(m.t) + '</p>').join('') + '</div>' : '') +
         '<div class="boxes"><div class="box"><span>' + count + '</span><span class="sep"></span><span>' + (!d ? wait : '30일 <b>' + (d.n30 != null ? d.n30 : '-') + '</b>회') + '</span><span class="sep"></span><span>' + (!d ? wait : '주 평균 <b>' + (d.n30 != null ? Math.round(d.n30 / 30 * 7 * 10) / 10 : '-') + '</b>회') + '</span></div>' +
         '<div class="box"><span>' + gap + '</span><span class="sep"></span><span>' + remain + '</span></div></div>' +
-        (c.detail && c.detail.err ? '<div class="derr">⚠ 다짐 응답: ' + esc(String(c.detail.err).slice(0, 140)) + '</div>' : '') +
+        (c.detail && c.detail.err ? '<div class="derr">⚠ 다짐 응답: ' + esc(String(c.detail.err).slice(0, 400)) + '</div>' : '') +
         '<div class="foot"><span class="wl"><span>운동복 ' + (c.wear ? 'O' : 'X') + '</span><span>사물함 ' + (c.locker ? 'O' : 'X') + '</span></span>' +
           '<span>헬스 만료 ' + (c.expiry ? dot(c.expiry.date) : NA) + '</span></div>' +
       '</div>' +
@@ -1487,11 +1487,12 @@
           if(d && d.count == null) d._retry = Date.now() + 5 * 60e3;
           c.detail = d; mcFromCard(c);
           detailCache.set(c.id + '|' + c.date + '|' + c.t, d); dcSave();
-          if(d && d.count == null){ weakN++; if(weakN >= 3) FMx.weak = true; }   // 이 다짐 계정은 출석 기록을 못 보는 듯 → 빠른 모드 대표를 맡지 않음
+          if(d && d.count == null){ weakN++; if(weakN >= 3) FMx.weak = true; } else if(d && d.count != null){ weakN = 0; FMx.weak = false; }   // 이 다짐 계정은 출석 기록을 못 보는 듯 → 빠른 모드 대표를 맡지 않음
         }catch(e){
           if(e instanceof AuthError){ lockScreen(); return; }
           if(e instanceof RateLimitError){ rlRetry(date); continue; }   // 한도에 걸리면 '확인 불가'로 두지 않고 잠시 뒤 다시
           c.detail = { count: null, belt: null, gap: { kind: 'na' }, reg: { kind: 'na' }, err: (e && e.message) || '오류' };
+          weakN++; if(weakN >= 3) FMx.weak = true;
         }
         if(date === viewDate) patchCard(c);
       }
