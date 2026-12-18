@@ -784,7 +784,7 @@
       headers: { 'Content-Type': 'application/json', Authorization: token },
       body: JSON.stringify({ query, variables }),
     });
-    if(res.status === 401 || res.status === 403){ if(await stillIn(token)) throw new Error('이 계정 권한으로는 볼 수 없는 정보예요'); throw new AuthError('forbidden'); }
+    if(res.status === 401 || res.status === 403){ if(await stillIn(token)) throw new Error('HTTP ' + res.status); throw new AuthError('forbidden'); }
     const rem = Number(res.headers.get('x-ratelimit-remaining')); if(!isNaN(rem) && res.headers.get('x-ratelimit-remaining') != null){ RL.remain = rem; RL.remainAt = Date.now(); }
     if(res.status === 429){ RL.coolUntil = Date.now() + 30e3; throw new RateLimitError('429'); }
     const json = await res.json();
@@ -794,7 +794,7 @@
       const code = e.extensions && e.extensions.code;
       if(code === 'FORBIDDEN' || code === 'UNAUTHENTICATED' || /권한|로그인/.test(e.message || '')){
         // 계정 권한이 없는 정보 하나 때문에 화면 전체를 '로그인 필요'로 막지 않게: 로그인이 살아 있으면 그 기능만 실패로 처리
-        if(await stillIn(token)) throw new Error('이 계정 권한으로는 볼 수 없는 정보예요');
+        if(await stillIn(token)) throw new Error((code || '') + ' ' + (e.message || '') + (e.path ? ' @' + e.path.join('.') : ''));
         throw new AuthError('forbidden');
       }
       throw new Error(e.message || 'graphql error');
