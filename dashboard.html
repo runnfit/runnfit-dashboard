@@ -195,6 +195,7 @@
   .topbar .doorbtn:hover{ background:rgba(255,255,255,.24); } .topbar .doorbtn:active{ transform:scale(.97); }
   .topbar .doorbtn.ok{ background:#22c55e; border-color:#22c55e; } .topbar .doorbtn.bad{ background:#dc2626; border-color:#dc2626; }
   .topbar .doorbtn .dM{ display:none; }
+  .derr{ font-size:12px; color:#b42318; background:#fdecea; border-radius:6px; padding:3px 8px; margin:4px 0 2px; }
   @media (max-width:1700px){ .topbar .doorbtn .dL{ display:none; } .topbar .doorbtn .dM{ display:inline; } .topbar .doorbtn{ font-size:14px; padding:5px 12px; } }
   .topbar .tabs{ display:flex; gap:4px; background:rgba(255,255,255,.1); border-radius:12px; padding:4px; }
   .topbar .tab{ font:inherit; font-size:14px; font-weight:800; color:rgba(255,255,255,.75); background:none; border:0; border-radius:9px; padding:6px 14px; cursor:pointer; white-space:nowrap; }
@@ -858,14 +859,28 @@
   // 누적 출석 / N일 만에 출석 / 재등록 계산
   async function fetchDetail(card, api){
     const d = { gte: new Date(Date.now() - 3650 * 864e5).toISOString(), lte: new Date(Date.now() + 864e5).toISOString() };
-    const first = await api(DETAIL_Q, { id: card.id, d, off: 0 });
+    let first, errs = [];
+    try{ first = await api(DETAIL_Q, { id: card.id, d, off: 0 }); }
+    catch(e){
+      if(e instanceof AuthError || e instanceof RateLimitError) throw e;
+      // 한 번에 묻다 실패하면 나눠서 다시 물어봄 (어느 부분이 막혔는지도 남김)
+      const part = async (q, v, lab)=>{ try{ return await api(q, v); }catch(e2){ if(e2 instanceof AuthError || e2 instanceof RateLimitError) throw e2; errs.push(lab + ': ' + (e2.message || '오류')); return null; } };
+      const a = await part('query RunFitStaffBy($id: String!){ managerMembers{ by(id: $id){ totalAttendCount } } }', { id: card.id }, '누적');
+      const b = await part(MORE_Q, { id: card.id, d, off: 0 }, '출석 기록');
+      const c = await part('query RunFitStaffProd($id: String!){ managerMembers{ purchasedProducts(memberId: $id){ __typename ... on Membership { name category createdAt startDate sale { hasRefund } } } } }', { id: card.id }, '회원권');
+      first = { managerMembers: Object.assign({}, a && a.managerMembers, b && b.managerMembers, c && c.managerMembers) };
+      if(!errs.length) errs.push('한 번에 묻기: ' + (e.message || '오류'));
+    }
     const mm = first.managerMembers || {};
     let rows = mm.attendances || [];
     for(let off = 1000; rows.length === off && off < 20000; off += 1000){
       const more = await api(MORE_Q, { id: card.id, d, off });
       rows = rows.concat((more.managerMembers && more.managerMembers.attendances) || []);
     }
-    return computeDetail(card, mm.by ? mm.by.totalAttendCount : null, rows, mm.purchasedProducts);
+    const out = computeDetail(card, mm.by ? mm.by.totalAttendCount : null, rows, mm.purchasedProducts);
+    if(errs.length) out.err = errs.join(' · ');
+    else if(out.count == null) out.err = '다짐이 누적 출석을 빈 값으로 보냄';
+    return out;
   }
 
   function computeDetail(card, total, rows, products){
@@ -1066,6 +1081,7 @@
         (msgs.length || holdInfo(c.id) ? '<div class="msgs">' + holdLine(c.id) + msgs.map((m)=> '<p class="' + m.k + '">' + esc(m.t) + '</p>').join('') + '</div>' : '') +
         '<div class="boxes"><div class="box"><span>' + count + '</span><span class="sep"></span><span>' + (!d ? wait : '30일 <b>' + (d.n30 != null ? d.n30 : '-') + '</b>회') + '</span><span class="sep"></span><span>' + (!d ? wait : '주 평균 <b>' + (d.n30 != null ? Math.round(d.n30 / 30 * 7 * 10) / 10 : '-') + '</b>회') + '</span></div>' +
         '<div class="box"><span>' + gap + '</span><span class="sep"></span><span>' + remain + '</span></div></div>' +
+        (c.detail && c.detail.err ? '<div class="derr">⚠ 다짐 응답: ' + esc(String(c.detail.err).slice(0, 140)) + '</div>' : '') +
         '<div class="foot"><span class="wl"><span>운동복 ' + (c.wear ? 'O' : 'X') + '</span><span>사물함 ' + (c.locker ? 'O' : 'X') + '</span></span>' +
           '<span>헬스 만료 ' + (c.expiry ? dot(c.expiry.date) : NA) + '</span></div>' +
       '</div>' +
@@ -1465,7 +1481,7 @@
         }catch(e){
           if(e instanceof AuthError){ lockScreen(); return; }
           if(e instanceof RateLimitError){ rlRetry(date); continue; }   // 한도에 걸리면 '확인 불가'로 두지 않고 잠시 뒤 다시
-          c.detail = { count: null, belt: null, gap: { kind: 'na' }, reg: { kind: 'na' } };
+          c.detail = { count: null, belt: null, gap: { kind: 'na' }, reg: { kind: 'na' }, err: (e && e.message) || '오류' };
         }
         if(date === viewDate) patchCard(c);
       }
