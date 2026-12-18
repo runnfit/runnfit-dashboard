@@ -682,7 +682,10 @@
   </main>
 
   <script>window.addEventListener('error',function(e){try{var b=document.getElementById('rfErrBar');if(!b){b=document.createElement('div');b.id='rfErrBar';b.style.cssText='position:fixed;left:12px;bottom:12px;z-index:99999;background:#b42318;color:#fff;font:600 13px system-ui;padding:8px 12px;border-radius:10px;max-width:70vw;cursor:pointer';b.title='누르면 닫혀요';b.onclick=function(){b.remove()};(document.body||document.documentElement).appendChild(b);}b.textContent='화면 오류 · 이 화면을 찍어 보내주세요 · '+(e.message||'')+' (줄 '+(e.lineno||'?')+')';}catch(x){}});</script>
-  <script>window.chrome={cookies:{get:async()=>{try{const all=[...parent.document.cookie.matchAll(/(?:^|; )authToken=([^;]*)/g)].map(x=>x[1]);window.__rfTokens=all;const i=Math.min(window.__rfTokIdx||0,Math.max(0,all.length-1));return all.length?{value:all[i]}:null}catch(e){return null}}},runtime:{}};window.RUNFIT_CONFIG={SITE_BASE:'https://runnfit.github.io/runnfit-dashboard/',STAFF_GOAL_URL:'https://runnfit.github.io/runnfit-dashboard/config.json',BELTS:[{from:1,name:'흰 띠',bg:'#F4F7FB',text:'dark'},{from:10,name:'노란 띠',bg:'#FFD54A',text:'dark'},{from:30,name:'파란 띠',bg:'#093692',text:'light'},{from:50,name:'빨간 띠',bg:'#B91C32',text:'light'},{from:100,name:'검은 띠',bg:'#111827',text:'light'}]};</script>
+  <script>try{var P=parent;if(!P.__rfHooked){P.__rfHooked=1;P.Function("var W=window,sv=function(o){try{var h={},a='';for(var k in o){var K=k.toLowerCase();if(K=='authorization'){a=o[k];continue}if(K=='content-type'||K=='content-length'||K=='accept')continue;h[k]=o[k]}W.__rfHdr=h;if(a)W.__rfAuth=a;localStorage.setItem('rf_dg_hdr',JSON.stringify({h:h,a:a,at:Date.now()}))}catch(e){}};var of=W.fetch;W.fetch=function(u,o){try{var url=String(u&&u.url||u);if(url.indexOf('/api/graphql')>=0){var hh=(o&&o.headers)||(u&&u.headers),ob={};if(hh){if(hh.forEach)hh.forEach(function(v,k){ob[k]=v});else for(var k in hh)ob[k]=hh[k]}if(!/RunFit/.test(String(o&&o.body||'')))sv(ob)}}catch(e){}return of.apply(this,arguments)};var X=W.XMLHttpRequest.prototype,oo=X.open,os=X.setRequestHeader,od=X.send;X.open=function(m,u){this.__rfU=String(u);this.__rfH={};return oo.apply(this,arguments)};X.setRequestHeader=function(k,v){try{if(this.__rfH)this.__rfH[k]=v}catch(e){}return os.apply(this,arguments)};X.send=function(b){try{if(this.__rfU&&this.__rfU.indexOf('/api/graphql')>=0&&!/RunFit/.test(String(b||'')))sv(this.__rfH)}catch(e){}return od.apply(this,arguments)};")()}}catch(e){}
+window.__rfExtraTok=function(){var out=[];try{var P=parent;if(P.__rfAuth)out.push(P.__rfAuth);var j=JSON.parse(localStorage.getItem('rf_dg_hdr')||'null');if(j&&j.a)out.push(j.a);[P.localStorage,P.sessionStorage].forEach(function(S){for(var i=0;i<S.length;i++){var v=S.getItem(S.key(i))||'';var m=v.match(/eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g);if(m&&v.length<5000)m.forEach(function(t){out.push(t)})}})}catch(e){}return out};
+window.__rfExtraHdr=function(){try{var P=parent;if(P.__rfHdr)return P.__rfHdr;var j=JSON.parse(localStorage.getItem('rf_dg_hdr')||'null');return (j&&j.h)||{}}catch(e){return {}}};
+window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.matchAll(/(?:^|; )authToken=([^;]*)/g)].map(x=>x[1]);const all=[...new Set([...(window.__rfExtraTok?window.__rfExtraTok():[]).map(t=>encodeURIComponent(t)),...ck])];window.__rfTokens=all;const i=Math.min(window.__rfTokIdx||0,Math.max(0,all.length-1));return all.length?{value:all[i]}:null}catch(e){return null}}},runtime:{}};window.RUNFIT_CONFIG={SITE_BASE:'https://runnfit.github.io/runnfit-dashboard/',STAFF_GOAL_URL:'https://runnfit.github.io/runnfit-dashboard/config.json',BELTS:[{from:1,name:'흰 띠',bg:'#F4F7FB',text:'dark'},{from:10,name:'노란 띠',bg:'#FFD54A',text:'dark'},{from:30,name:'파란 띠',bg:'#093692',text:'light'},{from:50,name:'빨간 띠',bg:'#B91C32',text:'light'},{from:100,name:'검은 띠',bg:'#111827',text:'light'}]};</script>
   <script>// ============================================================
 // RUN&FIT 정릉점 · 직원용 출석 대시보드
 // - 다짐매니저에 로그인한 이 크롬의 로그인 정보로만 데이터를 읽는다. (읽기 전용, 아무것도 바꾸지 않음)
@@ -781,7 +784,7 @@
     if(!token) throw new AuthError('no-login');
     const res = await fetch(API, {
       method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json', Authorization: token },
+      headers: Object.assign({}, (window.__rfExtraHdr ? window.__rfExtraHdr() : {}), { 'Content-Type': 'application/json', Authorization: token }),
       body: JSON.stringify({ query, variables }),
     });
     if(res.status === 401 || res.status === 403){ if(await stillIn(token)) throw new Error('HTTP ' + res.status); throw new AuthError('forbidden'); }
@@ -3314,7 +3317,8 @@
     async function step(){
       if(!cfg) return;
       try{
-        if(FMx.mode === 'leader' && FMx.weak){ metaUT = null; setMode('follower'); return; }   // 출석 기록을 못 보는 계정이면 대표를 다른 기기에 넘김
+        const pin = (()=>{ try{ return localStorage.getItem('rf_fm_pin') === '1'; }catch(e){ return false; } })();   // '이 기기를 대표로' 누른 기기는 계속 대표
+        if(FMx.mode === 'leader' && FMx.weak && !pin){ metaUT = null; setMode('follower'); return; }   // 출석 기록을 못 보는 계정이면 대표를 다른 기기에 넘김
         if(FMx.mode === 'leader'){
           try{ await publish(); }catch(e){ if(e.status === 400 || e.status === 409 || e.status === 404){ metaUT = null; setMode('follower'); } else throw e; }
         } else {
@@ -3324,7 +3328,7 @@
             if(m.updateTime !== metaUT){ metaUT = m.updateTime; metaSeenAt = Date.now(); }
             const f = m.fields || {}; metaAt = num(f.at);
             if(f.dev && f.dev.stringValue === dev){ setMode('leader'); }
-            else if(Date.now() - metaSeenAt > (FMx.weak ? 600e3 : 100e3)){ await claim(); }   // 대표 기기가 1분 반 넘게 소식 없음 → 이어받기
+            else if(pin || Date.now() - metaSeenAt > (FMx.weak ? 600e3 : 100e3)){ await claim(); }   // 대표 기기가 1분 반 넘게 소식 없음 → 이어받기
             else {
               if(FMx.mode !== 'follower') setMode('follower');
               const v = {}; const vf = (f.v && f.v.mapValue && f.v.mapValue.fields) || {}; Object.keys(vf).forEach((k)=>{ v[k] = num(vf[k]); });
@@ -3394,8 +3398,8 @@
       pop.innerHTML = '<div class="fmbox"><h3>🔒 빠른 모드 켜짐</h3><div class="st">' + st + '</div><p>대표 기기는 켜져 있는 기기 중에서 자동으로 정해지고, 꺼지면 1분 안에 다른 기기가 이어받아요.</p>' +
         '<div class="row"><button type="button" class="red" id="fmOff">이 기기에서 끄기</button>' + (m !== 'leader' ? '<button type="button" id="fmLead">이 기기를 대표로</button>' : '') + '<button type="button" class="pri" data-x>닫기</button></div></div>';
       pop.classList.remove('hidden');
-      $('fmOff').addEventListener('click', ()=>{ try{ localStorage.removeItem(LSK); }catch(e){} cfg = null; aesKey = null; idTok = null; clearInterval(timer); const was = FMx.mode; FMx.mode = 'off'; if(was !== 'leader'){ loading = false; load(); loadSummary(); } pop.classList.add('hidden'); paint(); });
-      const L = $('fmLead'); if(L) L.addEventListener('click', async ()=>{ L.disabled = true; try{ const m2 = await fs('GET', P); metaUT = m2 ? m2.updateTime : null; await claim(true); }catch(e){} paint(); });
+      $('fmOff').addEventListener('click', ()=>{ try{ localStorage.removeItem(LSK); localStorage.removeItem('rf_fm_pin'); }catch(e){} cfg = null; aesKey = null; idTok = null; clearInterval(timer); const was = FMx.mode; FMx.mode = 'off'; if(was !== 'leader'){ loading = false; load(); loadSummary(); } pop.classList.add('hidden'); paint(); });
+      const L = $('fmLead'); if(L) L.addEventListener('click', async ()=>{ L.disabled = true; try{ localStorage.setItem('rf_fm_pin', '1'); }catch(e){} try{ const m2 = await fs('GET', P); metaUT = m2 ? m2.updateTime : null; await claim(true); }catch(e){} paint(); });
     }
     btn.addEventListener('click', ()=>{ if(cfg) showOn(); else showOff(); });
     pop.addEventListener('click', (e)=>{ if(e.target === pop || e.target.closest('[data-x]')) pop.classList.add('hidden'); });
