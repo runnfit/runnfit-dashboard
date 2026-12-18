@@ -760,7 +760,7 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
   const rlUsed = ()=>{ const t = Date.now() - RL_WIN; RL.log = RL.log.filter((x)=> x.t > t); return RL.log.reduce((a, x)=> a + x.u, 0); };
   const sleep = (ms)=> new Promise((r)=> setTimeout(r, ms));
   // 화면에 바로 필요한 것(오늘 출석 카드·회원 검색·음료 기록)만 '바로', 나머지 여러 명 훑기는 전부 '배경'
-  const RL_FG = /^\s*(query|mutation)\s+RunFit(StaffList|StaffMember|StaffMore|StaffSearch|StaffSearchAtt|StaffNotes|StaffFind|DrinkGive)\b/;
+  const RL_FG = /^\s*(query|mutation)\s+RunFit(StaffList|StaffMember|StaffMore|StaffSearch|StaffSearchAtt|StaffNotes|StaffFind|DrinkGive|DrinkNotes|DrinkBy)\b/;
   async function rlWait(units, query){
     const bg = units >= 5 || !RL_FG.test(String(query || ''));
     for(let i = 0; i < 80; i++){
@@ -1140,8 +1140,8 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     return m;
   }
   async function fetchDrinkNotes(ids){
-    for(let i = 0; i < ids.length; i += 30){
-      const part = ids.slice(i, i + 30);
+    for(let i = 0; i < ids.length; i += 4){   // 4명씩: 화면에 바로 필요한 요청으로 처리돼 다짐이 바빠도 덜 밀림
+      const part = ids.slice(i, i + 4);
       const r = await gql(DRINK_NOTES_Q(part), {});
       part.forEach((id, x)=>{ const np = r && r['a' + x] && r['a' + x].notesPaged; const rec = { at: Date.now(), map: parseDrinkNotes(np && np.data) }; dpOverlay(id, rec); drinkNotes.set(id, rec); });
     }
@@ -1161,11 +1161,17 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     if(!rec || rec.map.has(prev)) return null;   // 기록을 모르면 띄우지 않음, 이미 드렸으면 끝
     return { n: prev, late: true };
   }
+  const drinkWaitAt = new Map();
   function drinkHtml(c){
     const t = drinkTarget(c); if(!t) return '';
     const rec = drinkNotes.get(c.id), got = rec && rec.map.get(t.n);
     if(got) return '<div class="drink done" title="' + (got.pending ? '다짐이 바빠서 기록 대기 중 · 자동으로 기록됩니다' : '다짐 메모에 기록됨') + '">✓ 축하음료 전달<small>' + (t.late ? t.n + '회 · ' : '') + hhmm(got.at) + (got.pending ? ' · 다짐에 기록 중' : (got.by ? ' · ' + esc(got.by) : '')) + '</small></div>';
-    if(!rec) return '<div class="drink wait">⭐ 출석 축하음료 ⭐<small>확인 중…</small></div>';
+    if(!rec){
+      // 다짐 메모 확인이 늦어지면 20초 뒤엔 그냥 버튼을 보여줌 (누르면 기록 전에 이미 드렸는지 먼저 확인)
+      const k = c.id + '|' + t.n; if(!drinkWaitAt.has(k)){ drinkWaitAt.set(k, Date.now()); setTimeout(()=>{ cards.filter((x)=> x.id === c.id).forEach(patchCard); }, 21e3); }
+      if(Date.now() - drinkWaitAt.get(k) < 20e3) return '<div class="drink wait">⭐ 출석 축하음료 ⭐<small>확인 중…</small></div>';
+      return '<button type="button" class="drink" data-drink="' + esc(c.id) + '" data-n="' + t.n + '" data-chk="1">⭐ 출석 축하음료 드리기 ⭐<small>' + (t.late ? '지난번 ' + t.n + '회 못 드림 · ' : '') + '누르면 완료</small></button>';
+    }
     return '<button type="button" class="drink" data-drink="' + esc(c.id) + '" data-n="' + t.n + '">⭐ 출석 축하음료 드리기 ⭐<small>' + (t.late ? '지난번 ' + t.n + '회 못 드림 · ' : '') + '누르면 완료</small></button>';
   }
   async function loadDrinks(list){
@@ -1212,7 +1218,7 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     e.stopPropagation();
     const id = b.getAttribute('data-drink'), n = +b.getAttribute('data-n');
     const now = Date.now(), dd = todayKst();
-    const p = { id, n, at: now, tries: 0, in: { title: DRINK_TITLE + n + '회', content: n + '회 출석 축하음료 전달 · ' + Number(dd.slice(5, 7)) + '.' + Number(dd.slice(8)) + ' ' + hhmm(now) } };
+    const p = { id, n, at: now, tries: b.getAttribute('data-chk') ? 1 : 0, in: { title: DRINK_TITLE + n + '회', content: n + '회 출석 축하음료 전달 · ' + Number(dd.slice(5, 7)) + '.' + Number(dd.slice(8)) + ' ' + hhmm(now) } };
     if(!dpLoad().some((x)=> x.id === id && x.n === n)) dpSave(dpLoad().concat([p]));
     const rec = drinkNotes.get(id) || { at: Date.now(), map: new Map() };
     rec.map.set(n, { at: now, by: '', pending: true }); drinkNotes.set(id, rec); drinkMonth.clear();
@@ -1258,10 +1264,10 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
       // ② 회원별 지금 누적 횟수 (오늘 출석 카드에서 이미 아는 건 다시 묻지 않음)
       const total = new Map(); if(viewDate === today) cards.forEach((cd)=>{ if(cd.detail && cd.detail.count != null) total.set(cd.id, cd.detail.count); });
       const ids = [...new Set(entries.map((x)=> x.id))], need = ids.filter((id)=> !total.has(id));
-      for(let i = 0; i < need.length; i += 30){
-        drinkProg = '누적 출석 확인 중… ' + Math.min(i + 30, need.length) + ' / ' + need.length + '명';
+      for(let i = 0; i < need.length; i += 4){
+        drinkProg = '누적 출석 확인 중… ' + Math.min(i + 4, need.length) + ' / ' + need.length + '명';
         if(!drinkPop.classList.contains('hidden')) paintDrinkProg();
-        const part = need.slice(i, i + 30);
+        const part = need.slice(i, i + 4);
         const r = await gql(DRINK_BY_Q(part), {});
         part.forEach((id, x)=>{ const b = r && r['a' + x] && r['a' + x].by; if(b && b.totalAttendCount != null) total.set(id, b.totalAttendCount); });
       }
