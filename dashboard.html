@@ -1002,7 +1002,7 @@
     if(o && o.day === t) Object.keys(o.m || {}).forEach((k)=> detailCache.set(k, o.m[k])); else localStorage.removeItem('rf_detail_v1'); }catch(e){} })();
   let dcSaveT = 0;
   function dcSave(){ clearTimeout(dcSaveT); dcSaveT = setTimeout(()=>{ try{ const t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), m = {};
-    detailCache.forEach((v, k)=>{ if(k.split('|')[1] === t) m[k] = v; }); localStorage.setItem('rf_detail_v1', JSON.stringify({ day: t, m })); }catch(e){} }, 3000); }
+    detailCache.forEach((v, k)=>{ if(k.split('|')[1] === t && v && v.count != null) m[k] = v; }); localStorage.setItem('rf_detail_v1', JSON.stringify({ day: t, m })); }catch(e){} }, 3000); }
   let loading = false, pollTimer = null, authed = null;
 
   const esc = (s)=> String(s == null ? '' : s).replace(/[&<>"']/g, (c)=> ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
@@ -1429,7 +1429,7 @@
       $('summary').classList.remove('hidden');
       list.forEach((c)=>{
         const key = c.id + '|' + c.date + '|' + c.t;
-        if(detailCache.has(key)) c.detail = detailCache.get(key);
+        if(detailCache.has(key)){ const dd = detailCache.get(key); if(!(dd && dd._retry && Date.now() > dd._retry)) c.detail = dd; }   // 누적을 못 받은 카드는 5분 뒤 다시 물어봄
       });
       cards = list;
       loading = false;
@@ -1458,6 +1458,7 @@
         if(date !== viewDate) return;
         try{
           const d = await fetchDetail(c, gql);
+          if(d && d.count == null) d._retry = Date.now() + 5 * 60e3;
           c.detail = d; mcFromCard(c);
           detailCache.set(c.id + '|' + c.date + '|' + c.t, d); dcSave();
           if(d && d.count == null){ weakN++; if(weakN >= 3) FMx.weak = true; }   // 이 다짐 계정은 출석 기록을 못 보는 듯 → 빠른 모드 대표를 맡지 않음
