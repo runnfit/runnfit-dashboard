@@ -746,7 +746,7 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
   let inChk = { at: 0, ok: false, p: null };
   async function stillIn(token){
     if(Date.now() - inChk.at < 60e3) return inChk.ok;
-    if(!inChk.p) inChk.p = (async ()=>{ try{ const r = await fetch(API, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Authorization: token }, body: JSON.stringify({ query: 'query{ account{ name } }' }) });
+    if(!inChk.p) inChk.p = (async ()=>{ try{ const r = await fetch(API, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Authorization: token }, body: JSON.stringify({ operationName: 'RunFitMe', query: 'query RunFitMe { account{ name } }' }) });
       const j = await r.json(); return !!(j && j.data && j.data.account); }catch(e){ return true; } })().then((ok)=>{ inChk = { at: Date.now(), ok, p: null }; return ok; });
     return inChk.p;
   }
@@ -777,6 +777,8 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     }
     throw new RateLimitError('wait');
   }
+  // 다짐은 요청에 이름(operationName)이 없으면 회원 정보를 거절함 (2026-12-18부터)
+  const gqlBody = (query, variables)=>{ let q = String(query); let m = q.match(/^\s*(query|mutation)\s+(\w+)/); if(!m){ q = q.replace(/^\s*(query|mutation)?\s*/, (x, k)=> (k || 'query') + ' RunFitQ '); m = [0, 0, 'RunFitQ']; } return JSON.stringify({ operationName: m[2], query: q, variables }); };
   async function gql(query, variables, opt){
     const units = rlUnits(query);
     if(!(opt && opt.now)) await rlWait(units, query);
@@ -786,7 +788,7 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     const res = await fetch(API, {
       method: 'POST', credentials: 'include',
       headers: Object.assign({}, (window.__rfExtraHdr ? window.__rfExtraHdr() : {}), { 'Content-Type': 'application/json', Authorization: token }),
-      body: JSON.stringify({ query, variables }),
+      body: gqlBody(query, variables),
     });
     if(res.status === 401 || res.status === 403){ if(await stillIn(token)) throw new Error('HTTP ' + res.status); throw new AuthError('forbidden'); }
     const rem = Number(res.headers.get('x-ratelimit-remaining')); if(!isNaN(rem) && res.headers.get('x-ratelimit-remaining') != null){ RL.remain = rem; RL.remainAt = Date.now(); }

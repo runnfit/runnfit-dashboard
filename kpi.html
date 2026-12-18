@@ -1353,7 +1353,7 @@
   }
   async function dg(query, variables){
     const tok = dgToken(); if(!tok) throw new Error('login');
-    const r = await fetch(DG, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: tok }, body: JSON.stringify({ query, variables }) });
+    const r = await fetch(DG, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: tok }, body: (()=>{ let q = String(query); let m = q.match(/^\s*(query|mutation)\s+(\w+)/); if(!m){ q = q.replace(/^\s*(query|mutation)?\s*/, (x, kk)=> (kk || 'query') + ' RunFitQ '); m = [0, 0, 'RunFitQ']; } return JSON.stringify({ operationName: m[2], query: q, variables }); })() });
     const j = await r.json(); if(j.errors) throw new Error((j.errors[0] && j.errors[0].message) || 'error'); return j.data;
   }
   async function memberCard(ov, name, day){
