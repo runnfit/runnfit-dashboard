@@ -993,7 +993,7 @@
   // 빠른 모드 상태 (아래 fastMode에서 정함). 'follower'·'pending'이면 다짐에 직접 묻지 않고 대표 기기 결과를 받는다
   // 긴급 가벼운 모드: 다짐 화면이 막히지 않게 무거운 계산(30일·신규·띠·홀딩·지난 기록·회원앱 동기화·그래프 지난 날)을 모두 끔. 오늘 출석 목록과 카드만 다짐에 물음
   var LITE = true;
-  var FMx = { mode: 'off', follow(){ return this.mode === 'follower' || this.mode === 'pending'; } };
+  var FMx = { weak: false, mode: 'off', follow(){ return this.mode === 'follower' || this.mode === 'pending'; } };
   try{ if(JSON.parse(localStorage.getItem('rf_fm_v1') || 'null')) FMx.mode = 'pending'; }catch(e){}
   let cards = [];
   const detailCache = new Map();   // memberId|date|출석시각 → 상세
@@ -1447,6 +1447,7 @@
   let rlRetryTimer = null;
   function rlRetry(date){ if(rlRetryTimer) return; setLive(true, '다짐 요청이 많아 잠시 기다리는 중…'); rlRetryTimer = setTimeout(()=>{ rlRetryTimer = null; if(date === viewDate) loadDetails(date); }, 20e3); }
   function mcFromCard(c){ if(c && c.id && c.detail && c.detail.count != null) mcPut(c.id, { t: c.detail.count, tAt: Date.now() }); }
+  let weakN = 0;
   async function loadDetails(date){
     if(FMx.follow() && date === todayKst()) return;
     const todo = cards.filter((c)=> !c.detail);
@@ -1459,6 +1460,7 @@
           const d = await fetchDetail(c, gql);
           c.detail = d; mcFromCard(c);
           detailCache.set(c.id + '|' + c.date + '|' + c.t, d); dcSave();
+          if(d && d.count == null){ weakN++; if(weakN >= 3) FMx.weak = true; }   // 이 다짐 계정은 출석 기록을 못 보는 듯 → 빠른 모드 대표를 맡지 않음
         }catch(e){
           if(e instanceof AuthError){ lockScreen(); return; }
           if(e instanceof RateLimitError){ rlRetry(date); continue; }   // 한도에 걸리면 '확인 불가'로 두지 않고 잠시 뒤 다시
@@ -3284,6 +3286,7 @@
     async function step(){
       if(!cfg) return;
       try{
+        if(FMx.mode === 'leader' && FMx.weak){ metaUT = null; setMode('follower'); return; }   // 출석 기록을 못 보는 계정이면 대표를 다른 기기에 넘김
         if(FMx.mode === 'leader'){
           try{ await publish(); }catch(e){ if(e.status === 400 || e.status === 409 || e.status === 404){ metaUT = null; setMode('follower'); } else throw e; }
         } else {
@@ -3293,7 +3296,7 @@
             if(m.updateTime !== metaUT){ metaUT = m.updateTime; metaSeenAt = Date.now(); }
             const f = m.fields || {}; metaAt = num(f.at);
             if(f.dev && f.dev.stringValue === dev){ setMode('leader'); }
-            else if(Date.now() - metaSeenAt > 100e3){ await claim(); }   // 대표 기기가 1분 반 넘게 소식 없음 → 이어받기
+            else if(Date.now() - metaSeenAt > (FMx.weak ? 600e3 : 100e3)){ await claim(); }   // 대표 기기가 1분 반 넘게 소식 없음 → 이어받기
             else {
               if(FMx.mode !== 'follower') setMode('follower');
               const v = {}; const vf = (f.v && f.v.mapValue && f.v.mapValue.fields) || {}; Object.keys(vf).forEach((k)=>{ v[k] = num(vf[k]); });
