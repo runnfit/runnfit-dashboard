@@ -3166,6 +3166,21 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
       try{ await commit([{ update: { name: ROOT + '/config/hold_' + td.slice(0, 7), fields: { d: { mapValue: { fields: { [td]: { integerValue: String(h) } } } } } }, updateMask: { fieldPaths: ['d.`' + td + '`'] } }]); ls.set('rf_hold_day', td); }catch(e){}
     }
     setTimeout(holdDaily, 120e3); setInterval(holdDaily, 3600e3);
+    // 습관 흐름(초록 12회↑ · 노랑 8~11 · 빨강 0~7, 최근 30일) 날마다 기록 → config/habit_YYYY-MM 의 d.{날짜} = { v, g, y, r, h }
+    async function habitDaily(){
+      if(!auth || FMx.follow()) return;
+      let H = {}; try{ H = JSON.parse(localStorage.getItem('rf_habit_v1') || '{}') || {}; }catch(e){}
+      const sent = ls.get('rf_hb_sent') || {}, td = todayKst();
+      const days = Object.keys(H).filter((d)=> d < td && H[d] && !H[d].e && sent[d] !== JSON.stringify(H[d])).sort().slice(-40);
+      if(!days.length) return;
+      const byM = {}; days.forEach((d)=>{ (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || []).push(d); });
+      const iv = (n)=> ({ integerValue: String(Math.round(+n || 0)) });
+      try{
+        await commit(Object.keys(byM).map((m)=> ({ update: { name: ROOT + '/config/habit_' + m, fields: { d: { mapValue: { fields: Object.fromEntries(byM[m].map((d)=> [d, { mapValue: { fields: { v: iv(H[d].v), g: iv(H[d].g), y: iv(H[d].y), r: iv(H[d].r), h: iv(H[d].h) } } }])) } } } }, updateMask: { fieldPaths: byM[m].map((d)=> 'd.`' + d + '`') } })));
+        days.forEach((d)=>{ sent[d] = JSON.stringify(H[d]); }); ls.set('rf_hb_sent', sent);
+      }catch(e){}
+    }
+    setTimeout(habitDaily, 150e3); setInterval(habitDaily, 3600e3);
     function statusView(){
       chkLogin();
       const el = open('<h3>회원앱 서버</h3><div class="sub">' + esc(auth.email) + ' (' + (auth.role === 'owner' ? '대표' : '직원') + ' 계정) · 이 컴퓨터에서 반영 중</div>' +
