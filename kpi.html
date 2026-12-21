@@ -302,7 +302,7 @@
   @media (max-width:1100px){ .yacmp{ grid-template-columns:1fr; } }
   /* 보고 브리핑 */
   .mkb{ padding:10px 16px; }
-  .mk .mk-rh{ grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); }
+  .mk .mk-rh{ grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); align-items:start; }
   .mk{ gap:10px; } .mk .mk-row{ gap:10px; }
   .mkg{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin:6px 0 6px; }
   .mkk{ background:#f7f9fc; border-radius:12px; padding:10px 13px; min-width:0; }
@@ -1107,7 +1107,7 @@
     // ---- 새 배치: 보고 브리핑 → 종합 → 신규 | 재등록 → 습관 | 월별 고객 지표 → 상세 (어제 마감은 달력의 그날 지표로) ----
     $('kpiMain').innerHTML = '<div class="mk">' + briefHtml + prodTop +
       '<div class="mk-row mk-r2">' + colJ + colR + '</div>' +
-      '<div class="mk-row mk-rh"><div class="card mkh" id="mkHabit"></div>' + rightH + '</div>' +
+      '<div class="mk-row mk-rh"><div class="card mkh" id="mkHabit"></div>' + right + '</div>' +
       '<details class="card mkx mkx-big"><summary><span>상세 <small>마케팅 달력 · 그날 지표(어제 마감 포함) · 주차별 흐름</small></span><i>▾</i></summary><div class="mkx-b"><div class="mk-row mk-rc">' + calCard + '<div class="mk-col"><div class="card" id="mkDay"></div>' + wk + '</div></div></div></details>' +
       '</div>';
     mkDay(MKSEL); mkBrief(); mkHabit(); mkAttend();
