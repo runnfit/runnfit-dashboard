@@ -1048,8 +1048,12 @@
       const months = []; for(let m = 1; m <= M0; m++) months.push([Y0, m]);   // 올해 1월 ~ 이번 달 (작년 같은 달과 비교)
       const R = {};
       try{
-        for(const [y, m] of months){ Object.assign(R, await month(y, m)); Object.assign(R, await month(y - 1, m)); }
-        const pm = new Date(Date.UTC(Y0, M0 - 2, 1)); Object.assign(R, await month(pm.getUTCFullYear(), pm.getUTCMonth() + 1));
+        // 달마다 따로: 한 달이 실패해도(다짐 요청 한도 등) 나머지는 보여줌. 실패하면 잠깐 쉬고 한 번 더
+        const one = async (y, m)=>{ for(let k = 0; k < 3; k++){ try{ Object.assign(R, await month(y, m)); return true; }catch(e){ await new Promise((r)=> setTimeout(r, 4000 * (k + 1))); } } return false; };
+        const okCur = await one(Y0, M0);
+        for(const [y, m] of months.slice().reverse()){ if(!(y === Y0 && m === M0)) await one(y, m); await one(y - 1, m); }
+        if(M0 === 1) await one(Y0 - 1, 12);   // 1월이면 지난달(작년 12월)도
+        if(!okCur) throw new Error('cur');
       }catch(e){ box.innerHTML = '<div class="l">출석률</div><div class="n">-</div><div class="c">다짐에서 불러오지 못했어요</div>'; return; }
       const avg = (ks)=>{ const v = ks.filter((k)=> k < td0 && isWd(k) && R[k] != null).map((k)=> R[k]); return v.length ? v.reduce((a, b)=> a + b, 0) / v.length : null; };
       const addD = (k, n)=> new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
