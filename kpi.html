@@ -1045,7 +1045,7 @@
         try{ localStorage.setItem(key, JSON.stringify({ at: Date.now(), d })); }catch(e){}
         return d;
       }
-      const months = []; for(let i = 5; i >= 0; i--){ const t = new Date(Date.UTC(Y0, M0 - 1 - i, 1)); months.push([t.getUTCFullYear(), t.getUTCMonth() + 1]); }
+      const months = []; for(let m = 1; m <= M0; m++) months.push([Y0, m]);   // 올해 1월 ~ 이번 달 (작년 같은 달과 비교)
       const R = {};
       try{
         for(const [y, m] of months){ Object.assign(R, await month(y, m)); Object.assign(R, await month(y - 1, m)); }
@@ -1068,20 +1068,37 @@
           const pm = new Date(Date.UTC(Y0, M0 - 2, 1)), pv = avg(monthKeys(pm.getUTCFullYear(), pm.getUTCMonth() + 1)); if(pv != null && val != null) sub = '지난달 ' + Math.round(pv) + '% · ' + (val - pv >= 0 ? '▲' : '▼') + Math.abs(val - pv).toFixed(1) + '%p'; }
         const series = months.map(([y, m])=> ({ m, a: avg(monthKeys(y, m)), b: avg(monthKeys(y - 1, m)) }));
         const vs = series.flatMap((o)=> [o.a, o.b]).filter((x)=> x != null), lo = vs.length ? Math.floor(Math.min(...vs) / 5) * 5 - 5 : 0, hi = vs.length ? Math.ceil(Math.max(...vs) / 5) * 5 + 5 : 100;
-        const W = 420, H = 120, Lx = 30, Rx = 40, T = 10, B = 20, iw = W - Lx - Rx, ih = H - T - B, n = series.length;
-        const x = (i)=> Lx + iw * i / Math.max(1, n - 1), yv = (v)=> T + ih - ih * (v - lo) / Math.max(1, hi - lo);
+        const W = 640, H = 168, Lx = 34, Rx = 36, T = 20, B = 18, iw = W - Lx - Rx, ih = H - T - B, n = series.length;
+        const x = (i)=> Lx + iw * (i + 0.5) / Math.max(1, n), yv = (v)=> T + ih - ih * (v - lo) / Math.max(1, hi - lo);
+        const curI = n - 1;
         let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">';
         [lo, (lo + hi) / 2, hi].forEach((k)=>{ svg += '<line x1="' + Lx + '" x2="' + (W - Rx) + '" y1="' + yv(k) + '" y2="' + yv(k) + '" stroke="#eef1f6"/><text x="' + (Lx - 4) + '" y="' + (yv(k) + 3.5) + '" font-size="10" fill="#9aa1ad" text-anchor="end">' + Math.round(k) + '%</text>'; });
-        const pl = (key, c, dash)=>{ const pts = series.map((o, i)=> o[key] != null ? x(i) + ',' + yv(o[key]) : null).filter(Boolean); return pts.length ? '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + c + '" stroke-width="' + (dash ? 1.6 : 2.6) + '"' + (dash ? ' stroke-dasharray="4 3"' : '') + '/>' : ''; };
+        const pl = (key, c, dash)=>{ const pts = series.map((o, i)=> o[key] != null ? x(i) + ',' + yv(o[key]) : null).filter(Boolean); return pts.length ? '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + c + '" stroke-width="' + (dash ? 1.6 : 2.6) + '" stroke-linejoin="round" stroke-linecap="round"' + (dash ? ' stroke-dasharray="2 4"' : '') + '/>' : ''; };
         svg += pl('b', '#9aa1b2', true) + pl('a', '#2fb36b', false);
-        series.forEach((o, i)=>{ svg += '<text x="' + x(i) + '" y="' + (H - 5) + '" font-size="10" fill="#6b7280" text-anchor="middle">' + o.m + '월</text>'; if(o.a != null) svg += '<circle cx="' + x(i) + '" cy="' + yv(o.a) + '" r="3" fill="#2fb36b"><title>' + o.m + '월 올해 ' + o.a.toFixed(1) + '% · 작년 ' + (o.b != null ? o.b.toFixed(1) + '%' : '-') + '</title></circle>'; });
-        const la = series[n - 1]; if(la && la.a != null) svg += '<text x="' + (x(n - 1) + 5) + '" y="' + (yv(la.a) + 3.5) + '" font-size="10.5" font-weight="800" fill="#2fb36b">올해</text>';
-        if(la && la.b != null) svg += '<text x="' + (x(n - 1) + 5) + '" y="' + (yv(la.b) + 3.5) + '" font-size="10.5" fill="#9aa1b2">작년</text>';
+        series.forEach((o, i)=>{ const tt = '<title>' + o.m + '월 올해 ' + (o.a != null ? o.a.toFixed(1) + '%' : '-') + ' · 작년 ' + (o.b != null ? o.b.toFixed(1) + '%' : '-') + (i === curI ? ' (진행 중)' : '') + '</title>';
+          if(o.a != null){ svg += '<circle cx="' + x(i) + '" cy="' + yv(o.a) + '" r="' + (i === curI ? 4.5 : 3.5) + '" fill="' + (i === curI ? '#fff' : '#2fb36b') + '" stroke="#2fb36b" stroke-width="2">' + tt + '</circle>' +
+            '<text x="' + x(i) + '" y="' + (yv(o.a) - 8) + '" font-size="10.5" font-weight="800" fill="#1f2937" text-anchor="middle">' + Math.round(o.a) + '%</text>'; }
+          svg += '<text x="' + x(i) + '" y="' + (H - 4) + '" font-size="10.5" fill="#6b7280" text-anchor="middle">' + o.m + '월' + (i === curI ? '·진행' : '') + '</text>'; });
         svg += '</svg>';
+        // 작년보다 몇 %p 높은지 막대
+        const dif = series.map((o)=> o.a != null && o.b != null ? o.a - o.b : null), dm = Math.max(3, ...dif.filter((v)=> v != null).map(Math.abs));
+        const DH = 64, mid = 36, sc = 24 / dm;
+        svg += '<svg viewBox="0 0 ' + W + ' ' + DH + '" style="width:100%;height:auto;display:block;margin-top:2px"><line x1="' + Lx + '" x2="' + (W - Rx) + '" y1="' + mid + '" y2="' + mid + '" stroke="#d5d9e2"/><text x="' + (Lx - 4) + '" y="' + (mid + 3.5) + '" font-size="9.5" fill="#9aa1ad" text-anchor="end">작년</text>';
+        dif.forEach((v, i)=>{ if(v == null) return; const h = Math.max(1.5, Math.abs(v) * sc), up = v >= 0, bw = Math.min(22, iw / n * 0.5);
+          svg += '<rect x="' + (x(i) - bw / 2) + '" y="' + (up ? mid - h : mid) + '" width="' + bw + '" height="' + h + '" rx="3" fill="' + (up ? '#97C459' : '#F09595') + '"><title>' + series[i].m + '월 작년 대비 ' + (up ? '+' : '') + v.toFixed(1) + '%p</title></rect>' +
+            '<text x="' + x(i) + '" y="' + (up ? mid - h - 4 : mid + h + 11) + '" font-size="10" font-weight="700" fill="' + (up ? '#3B6D11' : '#A32D2D') + '" text-anchor="middle">' + (up ? '+' : '−') + Math.abs(Math.round(v)) + '%p</text>'; });
+        svg += '</svg>';
+        let streak = 0; for(let i = n - 1; i >= 0; i--){ if(dif[i] != null && dif[i] >= 0) streak++; else break; }
+        const ytdA = avg(months.flatMap(([y, m])=> monthKeys(y, m))), ytdB = avg(months.flatMap(([y, m])=> monthKeys(y - 1, m).filter((k)=> k < ymK(Y0 - 1, M0) + '-' + td0.slice(8))));
+        const head = '<div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:2px 0 6px;font-size:12.5px;color:#4b5563">' +
+          (ytdA != null && ytdB != null ? '<span>올해 누적 평균 <b style="color:#111827">' + ytdA.toFixed(1) + '%</b> · 작년 같은 기간 ' + ytdB.toFixed(1) + '% <b style="color:' + (ytdA >= ytdB ? '#3B6D11' : '#A32D2D') + '">' + (ytdA >= ytdB ? '+' : '−') + Math.abs(ytdA - ytdB).toFixed(1) + '%p</b></span>' : '') +
+          (streak >= 2 ? '<span style="background:#EAF3DE;color:#27500A;border-radius:8px;padding:2px 8px;font-weight:700">' + streak + '개월 연속 작년 이상</span>' : '') +
+          '<span style="margin-left:auto;display:flex;gap:10px;font-size:11px;color:#6b7280"><span><i style="display:inline-block;width:14px;height:0;border-top:2.6px solid #2fb36b;vertical-align:middle"></i> 올해</span><span><i style="display:inline-block;width:14px;height:0;border-top:2px dotted #9aa1b2;vertical-align:middle"></i> 작년</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#97C459;vertical-align:middle"></i> 작년보다 높은 만큼</span></span></div>';
+        svg = head + svg;
         box.innerHTML = '<div class="l">출석률 · 평일<span class="mkatt-seg">' + [['d', '일'], ['w', '주'], ['m', '월']].map((o)=> '<button type="button" data-am="' + o[0] + '" class="' + (o[0] === mode ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</span></div>' +
           '<div class="n">' + (val != null ? val.toFixed(1) : '-') + '<small>%</small></div>' +
           '<div class="c ' + (cmp == null ? '' : cmp >= 0 ? 'up' : 'dn') + '" title="' + esc(lab + (sub ? ' · ' + sub : '')) + '">' + (cmp == null ? lab : (cmpLab || '비교') + '보다 ' + (cmp >= 0 ? '▲' : '▼') + Math.abs(cmp).toFixed(1) + '%p') + '</div>';
-        const more = $('mkAttMore'); if(more && !more.dataset.on){ more.dataset.on = 1; more.innerHTML = sumRow('최근 월별 출석률', '평일 평균 · 올해 vs 작년 · ' + lab + (sub ? ' · ' + sub : ''), svg + '<div class="note">' + series.map((o)=> o.m + '월 ' + (o.a != null ? Math.round(o.a) + '%' : '-') + (o.b != null ? ' (작년 ' + Math.round(o.b) + '%)' : '')).join(' · ') + '</div>'); }
+        const more = $('mkAttMore'); if(more && !more.dataset.on){ more.dataset.on = 1; more.innerHTML = sumRow('월별 출석률 · 작년 비교', '평일 평균 · 1월~' + M0 + '월 · ' + lab + (sub ? ' · ' + sub : ''), svg); }
         box.querySelectorAll('[data-am]').forEach((b)=> b.onclick = ()=>{ mode = b.getAttribute('data-am'); try{ localStorage.setItem('rf_att_mode', mode); }catch(e){} draw(); });
       };
       draw();
