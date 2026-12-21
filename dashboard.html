@@ -594,7 +594,7 @@
         
         <div class="kpi hoverable" id="kExpireTile" tabindex="0" role="button" aria-haspopup="dialog" title="마우스를 올리면 회원 카드가 보여요"><div class="lbl">오늘 만료 회원 <span class="peek">🖱️</span></div><div class="val" id="kExpire">-</div><div class="sub" id="kExpireSub">재등록 안내</div></div>
         <div class="kpi split">
-          <div class="half hoverable abs" id="kAbsentHalf" tabindex="0" role="button" aria-haspopup="dialog" title="누르면 오래 안 나온 순서로 회원 카드가 보여요"><div class="lbl" id="kAbsentLbl">7일 이상 미출석 회원 <span class="peek">📞</span></div><div class="val alertv"><span id="kAbsent">-</span><em id="kAbsentPct"></em></div><div class="sub">유효 회원 대비 · 연락이 필요해요!</div></div>
+          <div class="half hoverable abs" id="kAbsentHalf" tabindex="0" role="button" aria-haspopup="dialog" title="누르면 오래 안 나온 순서로 회원 카드가 보여요"><div class="lbl" id="kAbsentLbl">7일 이상 미출석 회원 <span class="peek">📞</span></div><div class="val alertv"><span id="kAbsent">-</span><em id="kAbsentPct"></em></div><div class="sub" id="kAbsentSub">유효 회원 대비 · 연락이 필요해요!</div></div>
           <div class="half hoverable" id="kActiveHalf" tabindex="0" role="button" aria-haspopup="dialog" title="누르면 최근 30일 출석왕 카드가 보여요"><div class="lbl">주 1회 이상 출석 회원 <span class="peek">🏆</span></div><div class="val goodv"><span id="kActive">-</span><em id="kActivePct"></em></div><div class="sub">유효 회원 − 7일 이상 미출석</div></div>
         </div>
       </div>
@@ -1580,17 +1580,20 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
       // 1) 위쪽 숫자칸 먼저: 회원 목록 기준 실시간 숫자 (5분마다) + 오늘 출석 (매번)
       if(Date.now() - absentAt > 5 * 60e3){
         const tmr = addDays(today, 1);
-        const [valid, absent, expT, expN] = await Promise.all([
+        const [valid, absentAll, expT, expN, absent, hold] = await Promise.all([
           safe(()=> countMembers({ memberStatus: ['VALID'] }, gql)),
           safe(()=> countMembers({ notAttendDay: ABSENT_DAYS }, gql)),
           safe(async ()=> (await gymExpiringRaw(today)).length),
           safe(async ()=> (await gymExpiringRaw(tmr)).length),
+          safe(()=> countMembers({ notAttendDay: ABSENT_DAYS, hasHolding: false }, gql)),   // 7일 이상 미출석 (홀딩 중 제외)
+          safe(()=> countMembers({ hasHolding: true }, gql)),                              // 지금 홀딩 중
         ]);
-        absentAt = Date.now();
+        absentAt = Date.now(); window.__rfHold = hold;
+        { const sb = $('kAbsentSub'); if(sb) sb.textContent = '유효 회원 대비' + (hold != null ? ' · 홀딩 ' + hold + '명 제외' : '') + ' · 연락이 필요해요!'; }
         liveValid = valid; liveValidNow = valid;
         put('kValid', valid); put('kAbsent', absent); put('kExpire', expT);
         // 주 1회 이상 출석 = 유효 회원 − 7일 이상 미출석, 둘 다 유효 회원 대비 %
-        const active = valid != null && absent != null ? Math.max(0, valid - absent) : null;
+        const active = valid != null && absentAll != null ? Math.max(0, valid - absentAll) : null;   // 주 1회 이상 = 유효 − 7일 미출석(홀딩 포함)
         put('kActive', active);
         const pct = (v)=> v != null && valid ? Math.round(v * 100 / valid) + '%' : '';
         $('kAbsentPct').textContent = pct(absent);
@@ -1872,7 +1875,7 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     if(absentCache && Date.now() - absentCache.at < 10 * 60e3) return absentCache.list;
     let all = [];
     for(let off = 0; off < 2000; off += 200){
-      const d = await gql(ABSENT_LIST_Q, { filter: { notAttendDay: ABSENT_DAYS }, paging: { limit: 200, offset: off } });
+      const d = await gql(ABSENT_LIST_Q, { filter: { notAttendDay: ABSENT_DAYS, hasHolding: false }, paging: { limit: 200, offset: off } });
       const page = (d && d.managerMembers && d.managerMembers.list && d.managerMembers.list.data) || [];
       all = all.concat(page);
       if(page.length < 200) break;
@@ -3155,6 +3158,14 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
       finally{ attBusy = false; }
     }
     setTimeout(attDaily, 90e3); setInterval(attDaily, 3 * 3600e3);
+    // 날마다 홀딩 인원 기록: config/hold_YYYY-MM 의 d.{날짜} = 그날 홀딩 중 인원 (위쪽 숫자칸을 계산할 때 같이 센 값)
+    async function holdDaily(){
+      if(!auth || FMx.follow()) return;
+      const td = todayKst(), h = window.__rfHold;
+      if(h == null || ls.get('rf_hold_day') === td) return;
+      try{ await commit([{ update: { name: ROOT + '/config/hold_' + td.slice(0, 7), fields: { d: { mapValue: { fields: { [td]: { integerValue: String(h) } } } } } }, updateMask: { fieldPaths: ['d.`' + td + '`'] } }]); ls.set('rf_hold_day', td); }catch(e){}
+    }
+    setTimeout(holdDaily, 120e3); setInterval(holdDaily, 3600e3);
     function statusView(){
       chkLogin();
       const el = open('<h3>회원앱 서버</h3><div class="sub">' + esc(auth.email) + ' (' + (auth.role === 'owner' ? '대표' : '직원') + ' 계정) · 이 컴퓨터에서 반영 중</div>' +
