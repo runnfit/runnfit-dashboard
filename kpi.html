@@ -1137,11 +1137,19 @@
           // 달을 누르면: 올해 vs 작년 (출석률 · 평일 평균 출석 · 유효회원)
           const dt = more.querySelector('.mkatt-dt');
           const show = (i)=>{ const o = series[i]; if(!o || !dt) return; const y = Y0;
-            const cell = (yy, r, c)=> '<div style="flex:1;min-width:150px;background:#f6f8fc;border-radius:10px;padding:8px 12px"><div style="font-size:11.5px;color:#6b7280;font-weight:700">' + yy + '년 ' + o.m + '월' + (yy === Y0 && i === curI ? ' (진행 중)' : '') + '</div><div style="font-size:20px;font-weight:800;color:#111827">' + (r != null ? r.toFixed(1) + '%' : '-') + '</div><div style="font-size:12px;color:#4b5563">' + (c ? '평일 평균 출석 <b>' + c[0] + '명</b> / 유효 <b>' + c[1] + '명</b>' : '기록 없음') + '</div></div>';
-            const df = o.a != null && o.b != null ? o.a - o.b : null;
-            dt.innerHTML = '<div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap">' + cell(y, o.a, o.c) + cell(y - 1, o.b, o.cb) +
-              '<div style="flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;padding:0 6px;font-size:12.5px;color:#4b5563">' + (df != null ? '작년보다<b style="font-size:18px;color:' + (df >= 0 ? '#3B6D11' : '#A32D2D') + '">' + (df >= 0 ? '+' : '−') + Math.abs(df).toFixed(1) + '%p</b>' : '') +
-              (o.c && o.cb ? '<span>출석 ' + (o.c[0] - o.cb[0] >= 0 ? '+' : '') + (o.c[0] - o.cb[0]) + '명 · 유효 ' + (o.c[1] - o.cb[1] >= 0 ? '+' : '') + (o.c[1] - o.cb[1]) + '명</span>' : '') + '</div></div>';
+            // B안: 올해(초록 막대) vs 작년(회색 줄무늬 막대) + 의미 한 줄
+            const df = o.a != null && o.b != null ? o.a - o.b : null, mx = Math.max(50, o.a || 0, o.b || 0);
+            const bar = (me, r, c)=> '<span style="font-weight:800;color:' + (me ? '#1d7a46' : '#6b7280') + '">' + (me ? Y0 + ' 올해' : (Y0 - 1) + ' 작년') + '</span>' +
+              '<div style="height:20px;background:#eef1f6;border-radius:5px;overflow:hidden">' + (r != null ? '<div style="width:' + (r / mx * 100).toFixed(1) + '%;height:100%;border-radius:5px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-weight:800;font-size:12px;' + (me ? 'background:#2fb36b;color:#fff' : 'background:repeating-linear-gradient(135deg,#b9bfca 0 4px,#d3d7de 4px 8px);color:#374151') + '">' + r.toFixed(1) + '%</div>' : '<div style="padding:2px 8px;font-size:11.5px;color:#9aa1ad">기록 없음</div>') + '</div>' +
+              '<span style="color:#4b5563;white-space:nowrap">' + (c ? '출석 ' + c[0] + ' / 유효 ' + c[1] + '명' : '') + '</span>';
+            let why = '';
+            if(df != null && o.c && o.cb){ const dv = o.c[1] - o.cb[1], dn = o.c[0] - o.cb[0], up = df >= 0;
+              why = (dv < 0 ? '유효회원은 ' + Math.abs(dv) + '명 줄었' + (up ? '는데 출석률은 올랐어요' : '고 출석률도 내려갔어요') : '유효회원은 ' + dv + '명 늘었' + (up ? '고 출석률도 올랐어요' : '지만 출석률은 내려갔어요')) + ' · 출석 ' + (dn >= 0 ? '+' : '−') + Math.abs(dn) + '명'; }
+            dt.innerHTML = '<div style="border:1px solid #e5e7eb;border-radius:12px;padding:12px 16px">' +
+              '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span style="font-size:14px;font-weight:800">' + o.m + '월 평일 출석률' + (i === curI ? ' <small style="font-weight:600;color:#6b7280">(진행 중)</small>' : '') + '</span>' +
+              (df != null ? '<span style="font-size:13px;color:#6b7280">작년보다 <b style="font-size:20px;color:' + (df >= 0 ? '#3B6D11' : '#A32D2D') + '">' + (df >= 0 ? '▲' : '▼') + Math.abs(df).toFixed(1) + '%p</b></span>' : '') + '</div>' +
+              '<div style="display:grid;grid-template-columns:72px 1fr auto;gap:8px 10px;align-items:center;font-size:12.5px">' + bar(true, o.a, o.c) + bar(false, o.b, o.cb) + '</div>' +
+              (why ? '<div style="font-size:12px;color:#6b7280;margin-top:8px">' + why + '</div>' : '') + '</div>';
             more.querySelectorAll('[data-ai]').forEach((r)=> r.setAttribute('fill', +r.getAttribute('data-ai') === i ? 'rgba(47,179,107,.08)' : 'transparent')); };
           more.addEventListener('click', (ev)=>{ const r = ev.target.closest && ev.target.closest('[data-ai]'); if(r) show(+r.getAttribute('data-ai')); });
           show(curI); }
