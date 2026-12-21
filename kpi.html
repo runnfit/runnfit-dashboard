@@ -1033,7 +1033,7 @@
     let attSheetP = null;
     function attSheet(){   // 경영개선 시트 '출석률_누적' 탭 (Firebase 사본)
       if(!attSheetP) attSheetP = (async ()=>{ const x = await sheetFetch('16BSaoXnhDBlkbkZcIlv-6KHC_hvwQh-NBTIT967t41s', '777120001'); const T = {}; if(!x.ok) return T;
-        parseCsv(await x.text()).forEach((row)=>{ const k = String(row[0] || '').trim(), v = num(row[1]), n = num(row[2]); if(/^\d{4}-\d{2}-\d{2}$/.test(k) && v > 0 && n != null) T[k] = n / v * 100; }); return T; })();   // 날짜 | 유효회원 | 출석인원 | 출석률
+        parseCsv(await x.text()).forEach((row)=>{ const k = String(row[0] || '').trim(), v = num(row[1]), n = num(row[2]); if(/^\d{4}-\d{2}-\d{2}$/.test(k) && v > 0 && n != null) T[k] = [v, n]; }); return T; })();   // 날짜 | 유효회원 | 출석인원 | 출석률
       return attSheetP;
     }
     async function mkAttend(){
@@ -1043,17 +1043,18 @@
       const isWd = (k)=>{ const g = new Date(k + 'T00:00:00Z').getUTCDay(); return g >= 1 && g <= 5; };
       // 출석률 = 그날 출석 인원 ÷ 그날 유효회원(홀딩 포함) × 100
       // 1) 회원앱 서버(대시보드가 날마다 저장) → 2) 경영개선 시트 '출석률_누적' 탭 → 3) 다짐에 날짜별로 (이번 달 등 없는 날만, 이 컴퓨터에 저장)
+      const VN = {};   // 날짜 → [유효회원, 출석인원]
       async function month(y, m){
-        const key = 'rf_attv_' + ymK(y, m), cur = y === Y0 && m === M0;
-        try{ const c = JSON.parse(localStorage.getItem(key) || 'null'); if(c && (!cur || Date.now() - c.at < 3600e3)) return c.d; }catch(e){}
-        const d = {}, lastD = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const key = 'rf_attv2_' + ymK(y, m), cur = y === Y0 && m === M0;
+        try{ const c = JSON.parse(localStorage.getItem(key) || 'null'); if(c && (!cur || Date.now() - c.at < 3600e3)){ Object.assign(VN, c.c || {}); return c.d; } }catch(e){}
+        const cc = {}, d = {}, lastD = new Date(Date.UTC(y, m, 0)).getUTCDate();
         const want = Array.from({ length: lastD }, (_, i)=> ymK(y, m) + '-' + String(i + 1).padStart(2, '0')).filter((k)=> k < td0 && k >= '2025-03-20');
         try{
           const r0 = await fetch(KFB.docs + '/config/att_' + ymK(y, m), { headers: { Authorization: 'Bearer ' + await kToken() }, cache: 'no-store' });
           if(r0.ok){ const j0 = await r0.json(); const f0 = (j0.fields && j0.fields.d && j0.fields.d.mapValue && j0.fields.d.mapValue.fields) || {};
-            Object.keys(f0).forEach((k)=>{ const mv = f0[k].mapValue && f0[k].mapValue.fields; if(!mv || !mv.v || !mv.n) return; const v = +mv.v.integerValue, n = +mv.n.integerValue; if(v > 0) d[k] = n / v * 100; }); }
+            Object.keys(f0).forEach((k)=>{ const mv = f0[k].mapValue && f0[k].mapValue.fields; if(!mv || !mv.v || !mv.n) return; const v = +mv.v.integerValue, n = +mv.n.integerValue; if(v > 0){ d[k] = n / v * 100; cc[k] = [v, n]; } }); }
         }catch(e){}
-        if(want.some((k)=> d[k] == null)){ try{ const T = await attSheet(); want.forEach((k)=>{ if(d[k] == null && T[k] != null) d[k] = T[k]; }); }catch(e){} }
+        if(want.some((k)=> d[k] == null)){ try{ const T = await attSheet(); want.forEach((k)=>{ if(d[k] == null && T[k] != null){ d[k] = T[k][1] / T[k][0] * 100; cc[k] = T[k]; } }); }catch(e){} }
         const miss = want.filter((k)=> d[k] == null);
         const recent = (Y0 * 12 + M0) - (y * 12 + m) <= 1;   // 다짐에 직접 묻는 건 이번 달·지난달만 (나머지는 서버·시트 기록으로)
         if(miss.length && recent){
@@ -1066,10 +1067,11 @@
               if(v > 0 && n != null){ DC[k] = [v, n]; try{ localStorage.setItem(DK, JSON.stringify(DC)); }catch(e){} }
               await new Promise((r)=> setTimeout(r, 400));
             }
-            if(DC[k]) d[k] = DC[k][1] / DC[k][0] * 100;
+            if(DC[k]){ d[k] = DC[k][1] / DC[k][0] * 100; cc[k] = DC[k]; }
           }
         }
-        try{ localStorage.setItem(key, JSON.stringify({ at: Date.now(), d })); }catch(e){}
+        Object.assign(VN, cc);
+        try{ localStorage.setItem(key, JSON.stringify({ at: Date.now(), d, c: cc })); }catch(e){}
         return d;
       }
       const months = []; for(let m = 1; m <= M0; m++) months.push([Y0, m]);   // 올해 1월 ~ 이번 달 (작년 같은 달과 비교)
@@ -1083,32 +1085,33 @@
         if(!okCur) throw new Error('cur');
       }catch(e){ box.innerHTML = '<div class="l">출석률</div><div class="n">-</div><div class="c">다짐에서 불러오지 못했어요</div>'; return; }
       const avg = (ks)=>{ const v = ks.filter((k)=> k < td0 && isWd(k) && R[k] != null).map((k)=> R[k]); return v.length ? v.reduce((a, b)=> a + b, 0) / v.length : null; };
+      const cnt = (ks)=>{ const v = ks.filter((k)=> k < td0 && isWd(k) && VN[k]); if(!v.length) return null; return [Math.round(v.reduce((t, k)=> t + VN[k][1], 0) / v.length), Math.round(v.reduce((t, k)=> t + VN[k][0], 0) / v.length)]; };   // [출석, 유효] 평일 평균
       const addD = (k, n)=> new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
       const monthKeys = (y, m)=>{ const n = new Date(Date.UTC(y, m, 0)).getUTCDate(); return Array.from({ length: n }, (_, i)=> ymK(y, m) + '-' + String(i + 1).padStart(2, '0')); };
       const WD = '일월화수목금토';
       let mode = 'm'; try{ mode = localStorage.getItem('rf_att_mode') || 'm'; }catch(e){}
       const draw = ()=>{
-        let lab, val, cmpLab, cmp, sub = '';
+        let lab, val, cmpLab, cmp, sub = '', cn = null;
         if(mode === 'd'){ let k = addD(td0, -1); while(!isWd(k) || R[k] == null){ k = addD(k, -1); if(k < addD(td0, -14)) break; }
-          lab = (+k.slice(5, 7)) + '.' + (+k.slice(8)) + '(' + WD[new Date(k + 'T00:00:00Z').getUTCDay()] + ') 출석률'; val = R[k]; const p = R[addD(k, -7)];
+          lab = (+k.slice(5, 7)) + '.' + (+k.slice(8)) + '(' + WD[new Date(k + 'T00:00:00Z').getUTCDay()] + ') 출석률'; val = R[k]; cn = VN[k] ? [VN[k][1], VN[k][0]] : null; const p = R[addD(k, -7)];
           cmpLab = '지난주 같은 요일'; cmp = val != null && p != null ? val - p : null; }
         else if(mode === 'w'){ const g = (new Date(td0 + 'T00:00:00Z').getUTCDay() + 6) % 7, mon = addD(td0, -g);
           const cw = Array.from({ length: 7 }, (_, i)=> addD(mon, i)), pw = cw.map((k)=> addD(k, -7));
-          val = avg(cw); if(val == null){ val = avg(pw); lab = '지난주 평일 평균'; cmp = null; cmpLab = ''; } else { lab = '이번 주 평일 평균'; const p = avg(pw); cmp = p != null ? val - p : null; cmpLab = '지난주'; } }
-        else { val = avg(monthKeys(Y0, M0)); lab = M0 + '월 평일 평균'; const ly = avg(monthKeys(Y0 - 1, M0)); cmp = val != null && ly != null ? val - ly : null; cmpLab = '작년 ' + M0 + '월'; 
+          val = avg(cw); cn = cnt(cw); if(val == null){ val = avg(pw); cn = cnt(pw); lab = '지난주 평일 평균'; cmp = null; cmpLab = ''; } else { lab = '이번 주 평일 평균'; const p = avg(pw); cmp = p != null ? val - p : null; cmpLab = '지난주'; } }
+        else { val = avg(monthKeys(Y0, M0)); cn = cnt(monthKeys(Y0, M0)); lab = M0 + '월 평일 평균'; const ly = avg(monthKeys(Y0 - 1, M0)); cmp = val != null && ly != null ? val - ly : null; cmpLab = '작년 ' + M0 + '월'; 
           const pm = new Date(Date.UTC(Y0, M0 - 2, 1)), pv = avg(monthKeys(pm.getUTCFullYear(), pm.getUTCMonth() + 1)); if(pv != null && val != null) sub = '지난달 ' + Math.round(pv) + '% · ' + (val - pv >= 0 ? '▲' : '▼') + Math.abs(val - pv).toFixed(1) + '%p'; }
-        const series = months.map(([y, m])=> ({ m, a: avg(monthKeys(y, m)), b: avg(monthKeys(y - 1, m)) }));
+        const series = months.map(([y, m])=> ({ m, a: avg(monthKeys(y, m)), b: avg(monthKeys(y - 1, m)), c: cnt(monthKeys(y, m)), cb: cnt(monthKeys(y - 1, m)) }));
         const vs = series.flatMap((o)=> [o.a, o.b]).filter((x)=> x != null), lo = vs.length ? Math.floor(Math.min(...vs) / 5) * 5 - 5 : 0, hi = vs.length ? Math.ceil(Math.max(...vs) / 5) * 5 + 5 : 100;
-        const W = 640, H = 168, Lx = 34, Rx = 36, T = 20, B = 18, iw = W - Lx - Rx, ih = H - T - B, n = series.length;
+        const W = 640, H = 180, Lx = 34, Rx = 36, T = 32, B = 18, iw = W - Lx - Rx, ih = H - T - B, n = series.length;
         const x = (i)=> Lx + iw * (i + 0.5) / Math.max(1, n), yv = (v)=> T + ih - ih * (v - lo) / Math.max(1, hi - lo);
         const curI = n - 1;
         let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">';
         [lo, (lo + hi) / 2, hi].forEach((k)=>{ svg += '<line x1="' + Lx + '" x2="' + (W - Rx) + '" y1="' + yv(k) + '" y2="' + yv(k) + '" stroke="#eef1f6"/><text x="' + (Lx - 4) + '" y="' + (yv(k) + 3.5) + '" font-size="10" fill="#9aa1ad" text-anchor="end">' + Math.round(k) + '%</text>'; });
         const pl = (key, c, dash)=>{ const pts = series.map((o, i)=> o[key] != null ? x(i) + ',' + yv(o[key]) : null).filter(Boolean); return pts.length ? '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + c + '" stroke-width="' + (dash ? 1.6 : 2.6) + '" stroke-linejoin="round" stroke-linecap="round"' + (dash ? ' stroke-dasharray="2 4"' : '') + '/>' : ''; };
         svg += pl('b', '#9aa1b2', true) + pl('a', '#2fb36b', false);
-        series.forEach((o, i)=>{ const tt = '<title>' + o.m + '월 올해 ' + (o.a != null ? o.a.toFixed(1) + '%' : '-') + ' · 작년 ' + (o.b != null ? o.b.toFixed(1) + '%' : '-') + (i === curI ? ' (진행 중)' : '') + '</title>';
+        series.forEach((o, i)=>{ const tt = '<title>' + o.m + '월 올해 ' + (o.a != null ? o.a.toFixed(1) + '%' + (o.c ? ' (평일 평균 출석 ' + o.c[0] + ' / 유효 ' + o.c[1] + '명)' : '') : '-') + ' · 작년 ' + (o.b != null ? o.b.toFixed(1) + '%' + (o.cb ? ' (' + o.cb[0] + ' / ' + o.cb[1] + '명)' : '') : '-') + (i === curI ? ' (진행 중)' : '') + '</title>';
           if(o.a != null){ svg += '<circle cx="' + x(i) + '" cy="' + yv(o.a) + '" r="' + (i === curI ? 4.5 : 3.5) + '" fill="' + (i === curI ? '#fff' : '#2fb36b') + '" stroke="#2fb36b" stroke-width="2">' + tt + '</circle>' +
-            '<text x="' + x(i) + '" y="' + (yv(o.a) - 8) + '" font-size="10.5" font-weight="800" fill="#1f2937" text-anchor="middle">' + Math.round(o.a) + '%</text>'; }
+            '<text x="' + x(i) + '" y="' + (yv(o.a) - 20) + '" font-size="10.5" font-weight="800" fill="#1f2937" text-anchor="middle">' + Math.round(o.a) + '%</text>' + (o.c ? '<text x="' + x(i) + '" y="' + (yv(o.a) - 9) + '" font-size="8.5" fill="#6b7280" text-anchor="middle">' + o.c[0] + '/' + o.c[1] + '</text>' : ''); }
           svg += '<text x="' + x(i) + '" y="' + (H - 4) + '" font-size="10.5" fill="#6b7280" text-anchor="middle">' + o.m + '월' + (i === curI ? '·진행' : '') + '</text>'; });
         svg += '</svg>';
         // 작년보다 몇 %p 높은지 막대
@@ -1127,7 +1130,7 @@
           '<span style="margin-left:auto;display:flex;gap:10px;font-size:11px;color:#6b7280"><span><i style="display:inline-block;width:14px;height:0;border-top:2.6px solid #2fb36b;vertical-align:middle"></i> 올해</span><span><i style="display:inline-block;width:14px;height:0;border-top:2px dotted #9aa1b2;vertical-align:middle"></i> 작년</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#97C459;vertical-align:middle"></i> 작년보다 높은 만큼</span></span></div>';
         svg = head + svg;
         box.innerHTML = '<div class="l" title="그날 출석 인원 ÷ 그날 유효회원(홀딩 포함)">출석률 · 평일<span class="mkatt-seg">' + [['d', '일'], ['w', '주'], ['m', '월']].map((o)=> '<button type="button" data-am="' + o[0] + '" class="' + (o[0] === mode ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</span></div>' +
-          '<div class="n">' + (val != null ? val.toFixed(1) : '-') + '<small>%</small></div>' +
+          '<div class="n">' + (val != null ? val.toFixed(1) : '-') + '<small>%</small>' + (cn ? '<span style="font-size:13px;font-weight:700;color:var(--muted);margin-left:8px">출석 ' + cn[0] + ' / 유효 ' + cn[1] + '명' + (mode === 'd' ? '' : ' · 평일 평균') + '</span>' : '') + '</div>' +
           '<div class="c ' + (cmp == null ? '' : cmp >= 0 ? 'up' : 'dn') + '" title="' + esc(lab + (sub ? ' · ' + sub : '')) + '">' + (cmp == null ? lab : (cmpLab || '비교') + '보다 ' + (cmp >= 0 ? '▲' : '▼') + Math.abs(cmp).toFixed(1) + '%p') + '</div>';
         const more = $('mkAttMore'); if(more && !more.dataset.on){ more.dataset.on = 1; more.innerHTML = sumRow('월별 출석률 · 작년 비교', '유효회원 대비 · 평일 평균 · 1월~' + M0 + '월 · ' + lab + (sub ? ' · ' + sub : ''), svg); }
         box.querySelectorAll('[data-am]').forEach((b)=> b.onclick = ()=>{ mode = b.getAttribute('data-am'); try{ localStorage.setItem('rf_att_mode', mode); }catch(e){} draw(); });
