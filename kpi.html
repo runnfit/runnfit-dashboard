@@ -1112,7 +1112,8 @@
         series.forEach((o, i)=>{ const tt = '<title>' + o.m + '월 올해 ' + (o.a != null ? o.a.toFixed(1) + '%' + (o.c ? ' (평일 평균 출석 ' + o.c[0] + ' / 유효 ' + o.c[1] + '명)' : '') : '-') + ' · 작년 ' + (o.b != null ? o.b.toFixed(1) + '%' + (o.cb ? ' (' + o.cb[0] + ' / ' + o.cb[1] + '명)' : '') : '-') + (i === curI ? ' (진행 중)' : '') + '</title>';
           if(o.a != null){ svg += '<circle cx="' + x(i) + '" cy="' + yv(o.a) + '" r="' + (i === curI ? 4.5 : 3.5) + '" fill="' + (i === curI ? '#fff' : '#2fb36b') + '" stroke="#2fb36b" stroke-width="2">' + tt + '</circle>' +
             '<text x="' + x(i) + '" y="' + (yv(o.a) - 20) + '" font-size="10.5" font-weight="800" fill="#1f2937" text-anchor="middle">' + Math.round(o.a) + '%</text>' + (o.c ? '<text x="' + x(i) + '" y="' + (yv(o.a) - 9) + '" font-size="8.5" fill="#6b7280" text-anchor="middle">' + o.c[0] + '/' + o.c[1] + '</text>' : ''); }
-          svg += '<text x="' + x(i) + '" y="' + (H - 4) + '" font-size="10.5" fill="#6b7280" text-anchor="middle">' + o.m + '월' + (i === curI ? '·진행' : '') + '</text>'; });
+          svg += '<text x="' + x(i) + '" y="' + (H - 4) + '" font-size="10.5" fill="#6b7280" text-anchor="middle">' + o.m + '월' + (i === curI ? '·진행' : '') + '</text>';
+          svg += '<rect data-ai="' + i + '" x="' + (x(i) - iw / n / 2) + '" y="0" width="' + (iw / n) + '" height="' + H + '" fill="transparent" style="cursor:pointer"></rect>'; });
         svg += '</svg>';
         // 작년보다 몇 %p 높은지 막대
         const dif = series.map((o)=> o.a != null && o.b != null ? o.a - o.b : null), dm = Math.max(3, ...dif.filter((v)=> v != null).map(Math.abs));
@@ -1132,7 +1133,18 @@
         box.innerHTML = '<div class="l" title="그날 출석 인원 ÷ 그날 유효회원(홀딩 포함)">출석률 · 평일<span class="mkatt-seg">' + [['d', '일'], ['w', '주'], ['m', '월']].map((o)=> '<button type="button" data-am="' + o[0] + '" class="' + (o[0] === mode ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</span></div>' +
           '<div class="n">' + (val != null ? val.toFixed(1) : '-') + '<small>%</small>' + (cn ? '<span style="font-size:13px;font-weight:700;color:var(--muted);margin-left:8px">출석 ' + cn[0] + ' / 유효 ' + cn[1] + '명' + (mode === 'd' ? '' : ' · 평일 평균') + '</span>' : '') + '</div>' +
           '<div class="c ' + (cmp == null ? '' : cmp >= 0 ? 'up' : 'dn') + '" title="' + esc(lab + (sub ? ' · ' + sub : '')) + '">' + (cmp == null ? lab : (cmpLab || '비교') + '보다 ' + (cmp >= 0 ? '▲' : '▼') + Math.abs(cmp).toFixed(1) + '%p') + '</div>';
-        const more = $('mkAttMore'); if(more && !more.dataset.on){ more.dataset.on = 1; more.innerHTML = sumRow('월별 출석률 · 작년 비교', '유효회원 대비 · 평일 평균 · 1월~' + M0 + '월 · ' + lab + (sub ? ' · ' + sub : ''), svg); }
+        const more = $('mkAttMore'); if(more && !more.dataset.on){ more.dataset.on = 1; more.innerHTML = sumRow('월별 출석률 · 작년 비교', '유효회원 대비 · 평일 평균 · 1월~' + M0 + '월 · ' + lab + (sub ? ' · ' + sub : '') + ' · 달을 누르면 작년과 비교', svg + '<div class="mkatt-dt" style="margin-top:8px"></div>');
+          // 달을 누르면: 올해 vs 작년 (출석률 · 평일 평균 출석 · 유효회원)
+          const dt = more.querySelector('.mkatt-dt');
+          const show = (i)=>{ const o = series[i]; if(!o || !dt) return; const y = Y0;
+            const cell = (yy, r, c)=> '<div style="flex:1;min-width:150px;background:#f6f8fc;border-radius:10px;padding:8px 12px"><div style="font-size:11.5px;color:#6b7280;font-weight:700">' + yy + '년 ' + o.m + '월' + (yy === Y0 && i === curI ? ' (진행 중)' : '') + '</div><div style="font-size:20px;font-weight:800;color:#111827">' + (r != null ? r.toFixed(1) + '%' : '-') + '</div><div style="font-size:12px;color:#4b5563">' + (c ? '평일 평균 출석 <b>' + c[0] + '명</b> / 유효 <b>' + c[1] + '명</b>' : '기록 없음') + '</div></div>';
+            const df = o.a != null && o.b != null ? o.a - o.b : null;
+            dt.innerHTML = '<div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap">' + cell(y, o.a, o.c) + cell(y - 1, o.b, o.cb) +
+              '<div style="flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;padding:0 6px;font-size:12.5px;color:#4b5563">' + (df != null ? '작년보다<b style="font-size:18px;color:' + (df >= 0 ? '#3B6D11' : '#A32D2D') + '">' + (df >= 0 ? '+' : '−') + Math.abs(df).toFixed(1) + '%p</b>' : '') +
+              (o.c && o.cb ? '<span>출석 ' + (o.c[0] - o.cb[0] >= 0 ? '+' : '') + (o.c[0] - o.cb[0]) + '명 · 유효 ' + (o.c[1] - o.cb[1] >= 0 ? '+' : '') + (o.c[1] - o.cb[1]) + '명</span>' : '') + '</div></div>';
+            more.querySelectorAll('[data-ai]').forEach((r)=> r.setAttribute('fill', +r.getAttribute('data-ai') === i ? 'rgba(47,179,107,.08)' : 'transparent')); };
+          more.addEventListener('click', (ev)=>{ const r = ev.target.closest && ev.target.closest('[data-ai]'); if(r) show(+r.getAttribute('data-ai')); });
+          show(curI); }
         box.querySelectorAll('[data-am]').forEach((b)=> b.onclick = ()=>{ mode = b.getAttribute('data-am'); try{ localStorage.setItem('rf_att_mode', mode); }catch(e){} draw(); });
       };
       draw();
