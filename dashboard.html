@@ -3120,6 +3120,31 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     // 로그인이 서버에서 만료됐는지 주기적으로 확인 (만료면 연결을 풀어 상단 버튼이 '회원앱 연결하기'로 바뀜 → 다시 로그인)
     async function chkLogin(){ if(!auth) return; try{ await token(); if(/로그인이 풀렸/.test(st.err || '')) st.err = ''; }catch(e){ st.err = e.message || String(e); } try{ paint(); }catch(e){} }
     setTimeout(chkLogin, 5e3); setInterval(chkLogin, 30 * 60e3);
+    // ---------- 날마다 출석률 기록 (마케팅 KPI 작년 비교용) ----------
+    // 다짐 출석률(dashboard.memberAttendanceRate)을 하루 한 번 회원앱 서버 config/att_YYYY-MM 에 저장. 처음 한 번은 2025-03부터 전부
+    async function attDaily(){
+      if(!auth || FMx.follow()) return;
+      const td = todayKst(), ym = td.slice(0, 7);
+      const S = ls.get('rf_attd_v1') || {};
+      if(S.day === td && S.ok) return;
+      if(S.err && S.errAt && Date.now() - S.errAt < 6 * 3600e3) return;   // 저장이 막혔으면 6시간 뒤 다시
+      const months = [];
+      if(!S.bf){ let y = 2025, m = 3; for(;;){ const k = y + '-' + String(m).padStart(2, '0'); months.push(k); if(k >= ym) break; m++; if(m > 12){ m = 1; y++; } } }
+      else { months.push(ym); const pd = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 1)).toISOString().slice(0, 7); if(+td.slice(8) <= 3 || S.day < ym + '-01') months.unshift(pd); }
+      const writes = [];
+      for(const k of months){
+        const y = +k.slice(0, 4), m = +k.slice(5, 7), lastD = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const s0 = new Date(Date.UTC(y, m - 1, 1) - 9 * 3600e3).toISOString(), e0 = new Date(Date.UTC(y, m - 1, lastD, 23, 59, 59, 999) - 9 * 3600e3).toISOString();
+        let r; try{ r = await gql('query RunFitAttDaily($s: LXDateTime!, $e: LXDateTime!){ dashboard(startDate: $s, endDate: $e, isRefresh: false){ memberAttendanceRate{ date value } } }', { s: s0, e: e0 }); }catch(e){ return; }   // 다짐이 바쁘면 다음에
+        const f = {};
+        ((r && r.dashboard && r.dashboard.memberAttendanceRate) || []).forEach((x)=>{ const d = kstDate(Date.parse(x.date)); if(x.value != null && d < td && !(d < '2025-03-20')) f[d] = { doubleValue: +x.value }; });
+        if(Object.keys(f).length) writes.push({ update: { name: ROOT + '/config/att_' + k, fields: { d: { mapValue: { fields: f } }, at: { timestampValue: new Date().toISOString() } } } });
+        await sleep(1500);
+      }
+      try{ if(writes.length) await commit(writes); ls.set('rf_attd_v1', { day: td, ok: true, bf: true }); }
+      catch(e){ ls.set('rf_attd_v1', Object.assign({}, S, { err: e.message || String(e), errAt: Date.now() })); }
+    }
+    setTimeout(attDaily, 90e3); setInterval(attDaily, 3 * 3600e3);
     function statusView(){
       chkLogin();
       const el = open('<h3>회원앱 서버</h3><div class="sub">' + esc(auth.email) + ' (' + (auth.role === 'owner' ? '대표' : '직원') + ' 계정) · 이 컴퓨터에서 반영 중</div>' +

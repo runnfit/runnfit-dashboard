@@ -1030,6 +1030,12 @@
       sumRow('재등록 전환 · 목표 페이스 상세', '이달 만료 ' + fmt(expMonth) + ' · 지금까지 ' + fmt(expSoFar), tR + tV + fR) + '</div>';
 
     // ---- 출석률 (다짐 대시보드 출석률 · 평일 평균) ----
+    let attSheetP = null;
+    function attSheet(){   // 경영개선 시트 '출석률_누적' 탭 (Firebase 사본)
+      if(!attSheetP) attSheetP = (async ()=>{ const x = await sheetFetch('16BSaoXnhDBlkbkZcIlv-6KHC_hvwQh-NBTIT967t41s', '777120001'); const T = {}; if(!x.ok) return T;
+        parseCsv(await x.text()).forEach((row)=>{ const k = String(row[0] || '').trim(), v = num(row[1]); if(/^\d{4}-\d{2}-\d{2}$/.test(k) && v != null) T[k] = v; }); return T; })();
+      return attSheetP;
+    }
     async function mkAttend(){
       const box = $('mkAtt'); if(!box) return;
       const td0 = today.slice(0, 10), Y0 = +td0.slice(0, 4), M0 = +td0.slice(5, 7);
@@ -1038,6 +1044,14 @@
       async function month(y, m){
         const key = 'rf_attr_' + ymK(y, m), cur = y === Y0 && m === M0;
         try{ const c = JSON.parse(localStorage.getItem(key) || 'null'); if(c && (!cur || Date.now() - c.at < 3600e3)) return c.d; }catch(e){}
+        // 1) 회원앱 서버에 대시보드가 날마다 저장해 둔 기록 → 2) 경영개선 시트 '출석률_누적' 탭 → 3) 다짐 (없을 때만)
+        try{
+          const r0 = await fetch(KFB.docs + '/config/att_' + ymK(y, m), { headers: { Authorization: 'Bearer ' + await kToken() }, cache: 'no-store' });
+          if(r0.ok){ const j0 = await r0.json(); const f0 = (j0.fields && j0.fields.d && j0.fields.d.mapValue && j0.fields.d.mapValue.fields) || {}; const at0 = j0.fields && j0.fields.at && Date.parse(j0.fields.at.timestampValue);
+            const d0 = {}; Object.keys(f0).forEach((k)=>{ const v = f0[k].doubleValue != null ? f0[k].doubleValue : f0[k].integerValue; if(v != null) d0[k] = +v; });
+            if(Object.keys(d0).length && (!cur || (at0 && new Date(at0 + 9 * 3600e3).toISOString().slice(0, 10) === td0))){ try{ localStorage.setItem(key, JSON.stringify({ at: Date.now(), d: d0 })); }catch(e){} return d0; } }
+        }catch(e){}
+        if(!cur){ try{ const T = await attSheet(); const d1 = {}; Object.keys(T).forEach((k)=>{ if(k.slice(0, 7) === ymK(y, m)) d1[k] = T[k]; }); if(Object.keys(d1).length){ try{ localStorage.setItem(key, JSON.stringify({ at: Date.now(), d: d1 })); }catch(e){} return d1; } }catch(e){} }
         const lastD = new Date(Date.UTC(y, m, 0)).getUTCDate();
         const s = new Date(Date.UTC(y, m - 1, 1) - 9 * 3600e3).toISOString(), e = new Date(Date.UTC(y, m - 1, lastD, 23, 59, 59, 999) - 9 * 3600e3).toISOString();
         const r = await dg('query RunFitKpiAtt($s: LXDateTime!, $e: LXDateTime!){ dashboard(startDate: $s, endDate: $e, isRefresh: false){ memberAttendanceRate{ date value } } }', { s, e });
