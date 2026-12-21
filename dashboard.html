@@ -3354,6 +3354,8 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     // ---------- 대표 정하기 + 주기 ----------
     function setMode(m){
       const was = FMx.mode; FMx.mode = m; paint();
+      // 가벼운 모드는 대표가 아닌 기기만. 대표 기기는 30일·신규·띠·습관 기록까지 계산해서 다른 기기에 나눠줌 (12-22)
+      LITE = m !== 'leader';
       if(m === 'leader' && was !== 'leader'){ sent = {}; lastBeat = 0; loading = false; load(); loadSummary(); }
       if((m === 'off' || m === 'err') && FMx.follow.call({ mode: was })){ loading = false; load(); loadSummary(); }
     }
