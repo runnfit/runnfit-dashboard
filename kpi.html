@@ -1033,7 +1033,9 @@
     let attSheetP = null;
     function attSheet(){   // 경영개선 시트 '출석률_누적' 탭 (Firebase 사본)
       if(!attSheetP) attSheetP = (async ()=>{ const x = await sheetFetch('16BSaoXnhDBlkbkZcIlv-6KHC_hvwQh-NBTIT967t41s', '777120001'); const T = {}; if(!x.ok) return T;
-        parseCsv(await x.text()).forEach((row)=>{ const k = String(row[0] || '').trim(), v = num(row[1]), n = num(row[2]); if(/^\d{4}-\d{2}-\d{2}$/.test(k) && v > 0 && n != null) T[k] = [v, n]; }); return T; })();   // 날짜 | 유효회원 | 출석인원 | 출석률
+        const rows = parseCsv(await x.text()), hd = (rows[0] || []).map((c)=> String(c || '').replace(/\s/g, ''));
+        const ci = (re, dflt)=>{ const i = hd.findIndex((c)=> re.test(c)); return i >= 0 ? i : dflt; }, cD = ci(/^날짜$/, 0), cV = ci(/^유효회원$/, 1), cN = ci(/^출석인원$/, 2);   // 칸 순서가 바뀌어도 제목으로 찾음
+        rows.slice(1).forEach((row)=>{ const k = String(row[cD] || '').trim(), v = num(row[cV]), n = num(row[cN]); if(/^\d{4}-\d{2}-\d{2}$/.test(k) && v > 0 && n != null) T[k] = [v, n]; }); return T; })();   // 날짜 | 유효회원 | 출석인원 | 출석률
       return attSheetP;
     }
     async function mkAttend(){
