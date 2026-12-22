@@ -3189,7 +3189,19 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
       const at = +(ls.get('rf_hb_sheet_at') || 0); if(Date.now() - at < 6 * 3600e3 && Object.keys(HB).length > 60) return;
       try{
         const r = await fetch(DOCS + '/kpi_sheets/' + HB_SHEET, { headers: { Authorization: 'Bearer ' + await token() }, cache: 'no-store' });
-        window.__rfHbSheet = r.status; if(!r.ok) return;
+        window.__rfHbSheet = r.status;
+        if(!r.ok){   // 시트 사본이 없으면 회원앱 서버 config/habit_YYYY-MM (시트에서 옮겨 둔 과거 기록 + 날마다 기록) 에서 읽음
+          let ch = false; const td = todayKst();
+          for(let i = 0; i < 14; i++){ const m = new Date(Date.UTC(+td.slice(0, 4), +td.slice(5, 7) - 1 - i, 1)).toISOString().slice(0, 7);
+            const r2 = await fetch(DOCS + '/config/habit_' + m, { headers: { Authorization: 'Bearer ' + await token() }, cache: 'no-store' }); if(!r2.ok) continue;
+            const f = ((await r2.json()).fields || {}).d; const mf = (f && f.mapValue && f.mapValue.fields) || {};
+            Object.keys(mf).forEach((d)=>{ const x = mf[d].mapValue && mf[d].mapValue.fields; if(!x) return; const g = (k)=> +((x[k] && x[k].integerValue) || 0);
+              const sheet = !!(x.s && x.s.booleanValue), o = sheet ? { v: g('v'), g: g('g'), y: g('y'), r: g('r'), h: g('h'), e: 1, s: 1 } : { v: g('v'), g: g('g'), y: g('y'), r: g('r'), h: g('h') };
+              const a = HB[d]; if(a && !a.e && !a.s) return; if(a && !sheet && !a.e) return;
+              if(!a || JSON.stringify(a) !== JSON.stringify(o)){ HB[d] = o; ch = true; } }); }
+          if(ch){ hbSave(); if(nbMode === 'habit') drawHabit(); }
+          ls.set('rf_hb_sheet_at', Date.now()); return;
+        }
         const j = await r.json(), csv = (j.fields && j.fields.csv && j.fields.csv.stringValue) || '';
         const rows = []; { let row = [], cur = '', q = false; for(let i = 0; i < csv.length; i++){ const c = csv[i];
           if(q){ if(c === '"'){ if(csv[i + 1] === '"'){ cur += '"'; i++; } else q = false; } else cur += c; }
