@@ -3637,6 +3637,224 @@ window.chrome={cookies:{get:async()=>{try{const ck=[...parent.document.cookie.ma
     // 미리 뒤에서 켜 두면, 출석 화면을 보고 있어도 새 요청이 탭 배지로 보인다
     setTimeout(ensure, 4000);
   })();
+  // ================= 네이버 예약 → 다짐 등록 (글 붙여넣기 · 캡처 붙여넣기 · 사진 올리기) =================
+  (function(){
+    const live = document.querySelector('.topbar .live'); if(!live || !live.parentNode) return;
+    const COUPON = '6a06a9f7-5967-49bd-bef2-da7f8d5b59d1';           // 첫방문 일일무료입장 쿠폰 (8시간)
+    const ex = (s)=> String(s == null ? '' : s).replace(/[&<>"']/g, (c)=> ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const css = document.createElement('style');
+    css.textContent = '#nvBtn{border:0;border-radius:999px;background:#03C75A;color:#fff;font-weight:800;font-size:13px;padding:7px 13px;cursor:pointer;white-space:nowrap;margin-left:8px}' +
+      '.nvpop{position:fixed;inset:0;background:rgba(10,20,50,.45);display:flex;align-items:center;justify-content:center;z-index:9999}.nvpop.hidden{display:none}' +
+      '.nvbox{background:#fff;border-radius:16px;padding:20px 22px;width:560px;max-width:94vw;max-height:92vh;overflow:auto;color:#111;font-size:14px;line-height:1.55}' +
+      '.nvbox h3{margin:0 0 10px;font-size:18px;display:flex;justify-content:space-between;align-items:center}.nvbox .x{border:0;background:none;font-size:20px;cursor:pointer;color:#666}' +
+      '.nvdrop{border:2px dashed #b9c3d6;border-radius:12px;padding:12px;background:#f7f9fc}.nvdrop.on{border-color:#03C75A;background:#ecfbf2}' +
+      '.nvdrop textarea{width:100%;box-sizing:border-box;height:78px;border:0;background:transparent;resize:vertical;font:13px/1.5 inherit;outline:none}' +
+      '.nvdrop .hint{font-size:12.5px;color:#5d6782;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nvdrop .hint button{border:1px solid #c9d1e0;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12.5px}' +
+      '.nvsec{font-size:12.5px;color:#5d6782;margin:14px 0 6px;font-weight:700}.nvgrid{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;align-items:center}' +
+      '.nvgrid label{color:#5d6782;font-size:13px}.nvgrid input,.nvgrid textarea{width:100%;box-sizing:border-box;border:1px solid #d5dbe7;border-radius:8px;padding:6px 9px;font:13.5px inherit}.nvgrid textarea{height:44px;resize:vertical}' +
+      '.nvsex button{border:1px solid #c9d1e0;background:#fff;border-radius:8px;padding:5px 18px;margin-right:6px;cursor:pointer;font-weight:700}.nvsex button.on{background:#0B2A7A;color:#fff;border-color:#0B2A7A}' +
+      '.nvmsg{border-radius:10px;padding:8px 11px;font-size:13px;margin-top:10px}.nvmsg.ok{background:#e9f8ef;color:#13723c}.nvmsg.warn{background:#fff6e0;color:#8a5a00}.nvmsg.bad{background:#fde8e8;color:#b42318}.nvmsg.info{background:#eef3ff;color:#0B2A7A}' +
+      '.nvsum{border:1px solid #e3e8f0;border-radius:10px;padding:8px 11px;margin-top:6px;font-size:13px;white-space:pre-wrap}.nvrow{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}' +
+      '.nvrow button{border:1px solid #c9d1e0;background:#fff;border-radius:10px;padding:8px 16px;cursor:pointer;font-weight:700}.nvrow .pri{background:#0B2A7A;color:#fff;border-color:#0B2A7A}.nvrow button:disabled{opacity:.5;cursor:default}';
+    document.head.appendChild(css);
+    const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'nvBtn'; btn.textContent = 'N 예약 등록'; btn.title = '네이버 예약을 붙여넣으면 다짐에 회원·0원 일일권·메모를 넣어요';
+    live.parentNode.insertBefore(btn, live.nextSibling);
+    const pop = document.createElement('div'); pop.className = 'nvpop hidden'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '네이버 예약 등록'); document.body.appendChild(pop);
+
+    // ---------- 글 읽기 ----------
+    const EXP = [['꾸준히', '네, 꾸준히 헬스장 다녔어요'], ['잘 몰라', '네, 헬스장 이용경험은 있지만 잘 몰라요'], ['이용경험', '네, 헬스장 이용경험은 있지만 잘 몰라요'], ['PT', '네, PT 받은 적 있어요'], ['처음', '아니오, 처음이에요']];
+    function after(lines, re){
+      const i = lines.findIndex((l)=> re.test(l)); if(i < 0) return '';
+      const same = lines[i].replace(re, '').replace(/^[\s:?？·\-]+/, '').trim();
+      if(same && !/\?/.test(same)) return same;
+      const out = [];
+      for(let k = i + 1; k < lines.length && out.length < 2; k++){
+        const l = lines[k].trim(); if(!l) continue;
+        if(/\?|？|예약자|전화번호|예약번호|이용일시|유입경로|요청사항|알게|경험|방식/.test(l)) break;
+        out.push(l);
+      }
+      return out.join(' ');
+    }
+    function parse(raw){
+      const t = String(raw || '').replace(/\r/g, '');
+      const lines = t.split('\n').map((l)=> l.trim()).filter(Boolean);
+      const flat = lines.join(' ');
+      const r = {};
+      const ph = flat.replace(/[oO]/g, '0').match(/01[016789]\s*[-.\s]?\s*\d{3,4}\s*[-.\s]?\s*\d{4}/);
+      if(ph){ const d = ph[0].replace(/\D/g, ''); r.phone = d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6); }
+      let nm = after(lines, /^(예약자명?|이름|성함)/);
+      nm = (nm || '').replace(/01[016789].*$/, '').replace(/[^가-힣a-zA-Z\s]/g, '').trim().split(/\s+/)[0] || '';
+      if(!nm){ const m = flat.match(/([가-힣]{2,4})\s*(님|고객)/); if(m) nm = m[1]; }
+      r.name = nm;
+      const no = flat.match(/예약번호\s*[:\s]*(\d{6,})/); r.no = no ? no[1] : '';
+      const dm = flat.match(/(20\d{2})\s*[.\-년]\s*(\d{1,2})\s*[.\-월]\s*(\d{1,2})\s*[.일]?\s*(?:\(?[월화수목금토일]\)?)?\s*(오전|오후)?\s*(\d{1,2})\s*[:;시5]?\s*(\d{2})?/);
+      if(dm){ let h = +dm[5]; if(dm[4] && h > 12) h = +String(dm[5])[0];   // OCR이 '5:00'을 '5500'으로 읽는 경우
+        if(dm[4] === '오후' && h < 12) h += 12; if(dm[4] === '오전' && h === 12) h = 0;
+        r.visit = dm[1] + '-' + String(+dm[2]).padStart(2, '0') + '-' + String(+dm[3]).padStart(2, '0') + 'T' + String(h).padStart(2, '0') + ':' + (dm[6] || '00'); }
+      r.how = after(lines, /어떤\s*방식으로\s*운동/) || after(lines, /운동\s*방식/);
+      const exLine = lines.find((l)=> /꾸준히\s*헬스장|이용\s*경험은|PT\s*받은|처음이에요/.test(l)) || after(lines, /(헬스|PT).{0,6}경험(\s*여부)?/);
+      const hit = EXP.find(([k])=> exLine.indexOf(k) >= 0); r.exp = hit ? hit[1] : exLine;
+      r.src = after(lines, /어떻게\s*알게|알게\s*된\s*경로/) || after(lines, /^유입경로/);
+      return r;
+    }
+
+    // ---------- 사진 → 글 (브라우저 안에서 OCR) ----------
+    let tessP = null;
+    function loadTess(){
+      if(window.Tesseract) return Promise.resolve(window.Tesseract);
+      if(tessP) return tessP;
+      tessP = new Promise((ok, no)=>{ const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = ()=> ok(window.Tesseract); s.onerror = ()=>{ tessP = null; no(new Error('load')); }; document.head.appendChild(s); });
+      return tessP;
+    }
+    async function bigger(file){   // 작은 캡처는 2배로 키워야 한글이 잘 읽힘
+      try{
+        const bmp = await createImageBitmap(file); const k = bmp.width < 1400 ? 2 : 1;
+        const c = document.createElement('canvas'); c.width = bmp.width * k; c.height = bmp.height * k;
+        const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height); return c;
+      }catch(e){ return file; }
+    }
+    async function ocr(file, onP){
+      const T = await loadTess();
+      const img = await bigger(file);
+      const r = await T.recognize(img, 'kor+eng', { logger: (m)=>{ if(m && m.status === 'recognizing text' && onP) onP(Math.round(m.progress * 100)); } });
+      return ((r && r.data && r.data.text) || '').replace(/([가-힣])\s(?=[가-힣])/g, (a, b)=> b + ' ');
+    }
+
+    // ---------- 다짐 ----------
+    const FIND_Q = 'query RunFitNvFind($filter: ManagerMemberListFilterInput!, $paging: PagingInput!) { managerMembers { list(filter: $filter, paging: $paging) { data { id name phone gender purchasedProducts { startDate expiredAt createdAt } } } } }';
+    const CREATE_Q = 'mutation RunFitNvCreate($input: MemberCreateInput!) { managerMembers { create(input: $input) { id } } }';
+    const ASSIGN_Q = 'mutation RunFitNvAssign($id: String!, $inputs: [ProductAssignInput!]!) { managerMembers { assignProducts(id: $id, inputs: $inputs) { __typename } } }';
+    const NOTE_Q = 'mutation RunFitNvNote($memberId: String!, $input: NoteCreateInput!) { managerMembers { createNote(memberId: $memberId, input: $input) { id } } }';
+    async function findByPhone(phone){
+      const tail = phone.replace(/\D/g, '').slice(-8); if(tail.length < 8) return null;
+      const d = await gql(FIND_Q, { filter: { keyword: tail.slice(0, 4) + '-' + tail.slice(4) }, paging: { limit: 10, offset: 0 } }, { now: true });
+      const arr = (d && d.managerMembers && d.managerMembers.list && d.managerMembers.list.data) || [];
+      return arr.find((m)=> String(m.phone || '').replace(/\D/g, '') === phone.replace(/\D/g, '')) || null;
+    }
+    const kstISO = (local)=> new Date(local + ':00+09:00').toISOString();
+    const fmtVisit = (v)=>{ if(!v) return ''; const d = new Date(v + ':00+09:00'); const w = '일월화수목금토'[new Date(v.slice(0, 10) + 'T12:00:00+09:00').getDay()]; const h = +v.slice(11, 13);
+      return (+v.slice(5, 7)) + '/' + (+v.slice(8, 10)) + '(' + w + ') ' + (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + v.slice(14, 16); };
+    function noteText(f){
+      return '[네이버 예약]\n유입경로: ' + (f.src || '-') + '\n운동 방식: ' + (f.how || '-') + '\n헬스/PT 경험: ' + (f.exp || '-') + (f.no || f.visit ? '\n예약' + (f.no ? ' ' + f.no : '') + (f.visit ? ' · 방문 ' + fmtVisit(f.visit) : '') : '');
+    }
+
+    // ---------- 화면 ----------
+    let F = {}, dup = undefined, dupFor = '', busy = false;
+    const $n = (id)=> pop.querySelector('#' + id);
+    function open(){
+      F = { gender: '' }; dup = undefined; dupFor = ''; busy = false;
+      pop.innerHTML = '<div class="nvbox"><h3><span>N 네이버 예약 → 다짐 등록</span><button type="button" class="x" data-x aria-label="닫기">✕</button></h3>' +
+        '<div class="nvdrop" id="nvDrop"><textarea id="nvRaw" placeholder="네이버 예약 상세정보를 붙여넣으세요 (Ctrl+V)&#10;· 글 전체 복사 → 붙여넣기&#10;· 캡처(Win+Shift+S) → 여기서 Ctrl+V&#10;· 사진 파일은 여기로 끌어다 놓기"></textarea>' +
+        '<div class="hint"><button type="button" id="nvPick">사진 올리기</button><input type="file" id="nvFile" accept="image/*" hidden><span id="nvState">글이나 캡처를 붙여넣으면 자동으로 읽어요</span></div></div>' +
+        '<div id="nvBody"></div></div>';
+      pop.classList.remove('hidden');
+      const raw = $n('nvRaw'), drop = $n('nvDrop');
+      setTimeout(()=> raw.focus(), 30);
+      raw.addEventListener('paste', (e)=>{
+        const items = [...((e.clipboardData && e.clipboardData.items) || [])];
+        const im = items.find((i)=> i.kind === 'file' && /^image\//.test(i.type));
+        if(im){ e.preventDefault(); fromImage(im.getAsFile()); return; }
+        setTimeout(()=> fromText(raw.value), 0);
+      });
+      raw.addEventListener('input', ()=>{ clearTimeout(raw._t); raw._t = setTimeout(()=> fromText(raw.value), 400); });
+      ['dragover', 'dragenter'].forEach((ev)=> drop.addEventListener(ev, (e)=>{ e.preventDefault(); drop.classList.add('on'); }));
+      ['dragleave', 'drop'].forEach((ev)=> drop.addEventListener(ev, ()=> drop.classList.remove('on')));
+      drop.addEventListener('drop', (e)=>{ e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if(f && /^image\//.test(f.type)) fromImage(f); else if(e.dataTransfer) { const t = e.dataTransfer.getData('text'); if(t){ raw.value = t; fromText(t); } } });
+      $n('nvPick').onclick = ()=> $n('nvFile').click();
+      $n('nvFile').onchange = (e)=>{ const f = e.target.files && e.target.files[0]; if(f) fromImage(f); };
+    }
+    function state(t){ const s = $n('nvState'); if(s) s.textContent = t; }
+    async function fromImage(file){
+      state('사진에서 글자 읽는 중… (처음 한 번은 10초쯤 걸려요)');
+      try{
+        const t = await ocr(file, (p)=> state('사진에서 글자 읽는 중… ' + p + '%'));
+        $n('nvRaw').value = t; fromText(t, true);
+      }catch(e){ state('사진을 읽지 못했어요. 예약 화면 글을 복사해서 붙여넣어 주세요.'); }
+    }
+    function fromText(t, img){
+      if(!String(t || '').trim()){ $n('nvBody').innerHTML = ''; return; }
+      const p = parse(t); const g = F.gender; F = Object.assign({}, p, { gender: g });
+      state(img ? '사진에서 읽었어요 · 틀린 글자는 아래에서 고쳐주세요' : '읽었어요 · 아래 내용을 확인해주세요');
+      render(); checkDup();
+    }
+    function render(){
+      const fld = (k, lab, ta)=> '<label for="nv_' + k + '">' + lab + '</label>' + (ta ? '<textarea id="nv_' + k + '" data-k="' + k + '">' + ex(F[k]) + '</textarea>' : '<input id="nv_' + k + '" data-k="' + k + '" value="' + ex(F[k]) + '"' + (k === 'visit' ? ' type="datetime-local"' : '') + '>');
+      $n('nvBody').innerHTML = '<div class="nvsec">읽은 내용 확인 (고칠 수 있어요)</div><div class="nvgrid">' +
+        fld('name', '이름') + fld('phone', '전화') + fld('visit', '방문 예정') +
+        '<label>성별 <b style="color:#b42318">*</b></label><div class="nvsex" id="nvSex"><button type="button" data-g="M"' + (F.gender === 'M' ? ' class="on"' : '') + '>남</button><button type="button" data-g="F"' + (F.gender === 'F' ? ' class="on"' : '') + '>여</button></div>' +
+        fld('src', '유입경로') + fld('how', '운동 방식', 1) + fld('exp', '헬스/PT 경험') + fld('no', '예약번호') + '</div>' +
+        '<div id="nvDup"></div><div class="nvsec">다짐에 들어갈 내용</div><div id="nvPlan"></div><div id="nvOut"></div>' +
+        '<div class="nvrow"><button type="button" data-x>닫기</button><button type="button" class="pri" id="nvGo">다짐에 등록</button></div>';
+      $n('nvBody').querySelectorAll('[data-k]').forEach((el)=> el.addEventListener('input', ()=>{ F[el.getAttribute('data-k')] = el.value.trim(); if(el.getAttribute('data-k') === 'phone'){ clearTimeout(el._t); el._t = setTimeout(checkDup, 500); } plan(); }));
+      $n('nvSex').querySelectorAll('button').forEach((b)=> b.onclick = ()=>{ F.gender = b.getAttribute('data-g'); $n('nvSex').querySelectorAll('button').forEach((x)=> x.classList.toggle('on', x === b)); plan(); });
+      $n('nvGo').onclick = go;
+      paintDup(); plan();
+    }
+    async function checkDup(){
+      const ph = F.phone || ''; if(ph.replace(/\D/g, '').length < 10){ dup = undefined; paintDup(); return; }
+      if(dupFor === ph && dup !== undefined) return;
+      dupFor = ph; dup = 'wait'; paintDup();
+      try{ const m = await findByPhone(ph); if(dupFor === ph){ dup = m; paintDup(); plan(); } }catch(e){ if(dupFor === ph){ dup = 'err'; paintDup(); } }
+    }
+    function sameDayCoupon(){ if(!dup || typeof dup !== 'object' || !F.visit) return false; const day = F.visit.slice(0, 10);
+      return (dup.purchasedProducts || []).some((p)=> p.startDate && new Date(new Date(p.startDate).getTime() + 9 * 3600e3).toISOString().slice(0, 10) === day); }
+    function paintDup(){
+      const el = $n('nvDup'); if(!el) return;
+      el.innerHTML = dup === undefined ? '' : dup === 'wait' ? '<div class="nvmsg info">다짐에서 같은 전화번호 회원을 찾는 중…</div>'
+        : dup === 'err' ? '<div class="nvmsg bad">다짐에서 회원을 찾지 못했어요 (잠시 후 다시). 등록은 막아둘게요.</div>'
+        : dup ? '<div class="nvmsg warn">이미 다짐에 있는 회원이에요: <b>' + ex(dup.name) + '</b> ' + ex(dup.phone) + ' → 새로 만들지 않고 이 회원에게 넣어요' + (sameDayCoupon() ? '<br>· 그날 시작하는 이용권이 이미 있어서 <b>일일권은 넣지 않아요</b>' : '') + '</div>'
+        : '<div class="nvmsg ok">같은 전화번호 회원이 없어요 → 새로 등록해요</div>';
+      if(dup && typeof dup === 'object' && dup.gender && !F.gender){ F.gender = dup.gender; const s = $n('nvSex'); if(s) s.querySelectorAll('button').forEach((x)=> x.classList.toggle('on', x.getAttribute('data-g') === F.gender)); }
+    }
+    function plan(){
+      const el = $n('nvPlan'); if(!el) return;
+      const old = dup && typeof dup === 'object';
+      const st = F.visit ? new Date(new Date(F.visit + ':00+09:00').getTime() - 3600e3) : null;
+      const stT = st ? (st.getMonth() + 1) + '/' + st.getDate() + ' ' + String(new Date(st.getTime() + 9 * 3600e3).getUTCHours()).padStart(2, '0') + ':' + String(st.getMinutes()).padStart(2, '0') : '(방문 시간 필요)';
+      el.innerHTML = '<div class="nvsum">' + (old ? '👤 기존 회원 사용 · ' + ex(dup.name) : '👤 회원 등록 · ' + ex(F.name || '(이름)') + ' · ' + ex(F.phone || '(전화)') + ' · ' + (F.gender === 'M' ? '남' : F.gender === 'F' ? '여' : '(성별)')) + '</div>' +
+        (sameDayCoupon() ? '' : '<div class="nvsum">🎟 첫방문 일일무료입장 쿠폰 · 0원 · ' + stT + '부터 8시간</div>') +
+        '<div class="nvsum">📝 메모\n' + ex(noteText(F)) + '</div>';
+    }
+    function out(cls, t){ const el = $n('nvOut'); if(el) el.innerHTML = '<div class="nvmsg ' + cls + '">' + t + '</div>'; }
+    async function go(){
+      if(busy) return;
+      const ph = (F.phone || '').replace(/\D/g, '');
+      if(!F.name){ out('bad', '이름을 넣어주세요'); return; }
+      if(ph.length < 10){ out('bad', '전화번호를 확인해주세요'); return; }
+      if(!F.gender){ out('bad', '성별(남/여)을 골라주세요'); return; }
+      if(!F.visit){ out('bad', '방문 예정 날짜·시간을 넣어주세요'); return; }
+      if(dup === 'wait' || dup === undefined){ out('info', '중복 확인이 끝나면 다시 눌러주세요'); checkDup(); return; }
+      if(dup === 'err'){ out('bad', '다짐 중복 확인이 안 돼서 등록하지 않았어요. 잠시 후 다시 눌러주세요.'); dupFor = ''; checkDup(); return; }
+      busy = true; const b = $n('nvGo'); b.disabled = true; b.textContent = '등록 중…';
+      const done = [];
+      try{
+        let id = dup && dup.id;
+        if(!id){
+          const d = await gql(CREATE_Q, { input: { name: F.name, phone: F.phone, gender: F.gender } }, { now: true });
+          id = d && d.managerMembers && d.managerMembers.create && d.managerMembers.create.id;
+          if(!id) throw new Error('회원 등록 결과를 받지 못했어요');
+          done.push('회원 등록');
+        }
+        if(!sameDayCoupon()){
+          const s = new Date(new Date(F.visit + ':00+09:00').getTime() - 3600e3);
+          const base = { productId: COUPON, period: 8, periodType: 'HOUR', startDate: s.toISOString(), endDate: new Date(s.getTime() + 8 * 3600e3).toISOString(), price: 0, paidAt: new Date().toISOString() };
+          await gql(ASSIGN_Q, { id, inputs: [Object.assign({}, base, { payments: [] })] }, { now: true });
+          done.push('0원 일일권');
+        }
+        await gql(NOTE_Q, { memberId: id, input: { title: '네이버 예약', content: noteText(F) } }, { now: true });
+        done.push('메모');
+        out('ok', '✅ 다짐에 넣었어요: ' + done.join(' · ') + '<br>다짐 회원 목록에서 ' + ex(F.name) + ' 님을 열어 확인해 보세요.');
+        b.textContent = '완료';
+      }catch(e){
+        out('bad', (done.length ? '여기까지 됐어요: ' + done.join(' · ') + '<br>' : '') + '❌ ' + ex(e.message || '등록하지 못했어요') + (done.length ? '<br>나머지는 다짐에서 직접 넣어주세요 (다시 누르면 중복으로 들어갈 수 있어요).' : ''));
+        b.textContent = done.length ? '확인 필요' : '다짐에 등록'; if(!done.length){ b.disabled = false; } busy = !!done.length;
+      }
+    }
+    btn.onclick = open;
+    pop.addEventListener('click', (e)=>{ if(e.target === pop || (e.target.closest && e.target.closest('[data-x]'))) pop.classList.add('hidden'); });
+    document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && !pop.classList.contains('hidden')) pop.classList.add('hidden'); });
+    window.__rfNvParse = parse;
+  })();
   // ================= 경영계기판 · 마케팅 KPI 탭: 새 창으로 다짐매니저를 열고 그 위에 화면을 띄움 =================
   (function(){
     const btns = document.querySelectorAll('.kpiTab'); if(!btns.length) return;
